@@ -41,7 +41,7 @@ jobs:
         with:
           ref: ${{ inputs.plugin_ref }}
           path: plugin
-      - name: Load-check both ARM64 ABIs
+      - name: Load-check the native ARM64 DLL
         if: matrix.runner == 'windows-11-arm'
         shell: bash
         run: bash "$GITHUB_WORKSPACE/ci/tools/ci-windows-arm64.sh"

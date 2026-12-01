@@ -4,10 +4,10 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Build the workspace for arm64ec and load-check both Windows ARM ABIs.
-# ADR-0004. The native ARM64 test run stays in tools/ci-non-linux.sh.
-# Off Windows this exits 0: GitLab never executes it, and a Linux checkout
-# can still syntax-check the file.
+# Load-check the native ARM64 DLL on windows-11-arm. ADR-0004 ships that
+# ABI and not arm64ec. The ordinary native test run stays in
+# tools/ci-non-linux.sh. Off Windows this exits 0: GitLab never executes
+# it, and a Linux checkout can still syntax-check the file.
 
 set -euo pipefail
 
@@ -17,7 +17,7 @@ cd "$root"
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) ;;
   *)
-    echo "Windows ARM64 build and load check runs on the windows-11-arm runner."
+    echo "Windows ARM64 load check runs on the windows-11-arm runner."
     exit 0
     ;;
 esac
@@ -33,32 +33,18 @@ if [[ -f "${HOME}/.cargo/env" ]]; then
   source "${HOME}/.cargo/env"
 fi
 
-rustup target add aarch64-pc-windows-msvc arm64ec-pc-windows-msvc
-
-echo "building the workspace for arm64ec-pc-windows-msvc"
-cargo build --locked --workspace --target arm64ec-pc-windows-msvc
+rustup target add aarch64-pc-windows-msvc
 
 probe="${root}/tools/windows-arm64"
 export CARGO_TARGET_DIR="${root}/target/windows-arm64-probe"
 
-echo "building the ABI probe for both targets"
+echo "building the native ARM64 probe"
 (
   cd "$probe"
-  cargo build --locked --release --target aarch64-pc-windows-msvc
-  cargo build --locked --release --target arm64ec-pc-windows-msvc
+  cargo build --locked --release --target aarch64-pc-windows-msvc --bin arm64-load --lib
 )
 
 native="${CARGO_TARGET_DIR}/aarch64-pc-windows-msvc/release"
-ec="${CARGO_TARGET_DIR}/arm64ec-pc-windows-msvc/release"
-native_dll="${native}/lethalis_arm64_probe.dll"
-ec_dll="${ec}/lethalis_arm64_probe.dll"
+"${native}/arm64-load.exe" "${native}/lethalis_arm64_probe.dll" ok aa64
 
-echo "native process loads the native DLL and refuses the ARM64EC DLL"
-"${native}/arm64-load.exe" "$native_dll" ok aa64
-"${native}/arm64-load.exe" "$ec_dll" fail a641
-
-echo "ARM64EC process loads the ARM64EC DLL and refuses the native DLL"
-"${ec}/arm64-load.exe" "$ec_dll" ok a641
-"${ec}/arm64-load.exe" "$native_dll" fail aa64
-
-echo "Windows ARM64 ABIs linked and loaded"
+echo "native ARM64 DLL loaded"

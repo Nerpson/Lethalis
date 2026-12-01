@@ -68,7 +68,7 @@ jobs:
       - name: Test
         shell: bash
         run: bash tools/ci-non-linux.sh
-      - name: Build ARM64EC and load-check both ABIs
+      - name: Load-check the native ARM64 DLL
         shell: bash
         run: bash tools/ci-windows-arm64.sh
       - name: Report the GitLab status

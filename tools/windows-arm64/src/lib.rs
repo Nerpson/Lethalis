@@ -3,11 +3,12 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! DLL the Windows ARM64 job loads.
+//! Native ARM64 DLL the `windows-11-arm` job loads.
 //!
-//! Built twice: `aarch64-pc-windows-msvc` and `arm64ec-pc-windows-msvc`.
-//! The export is the cfg shape ADR-0004 requires of `fearless_simd`: NEON
-//! intrinsics from `core::arch::aarch64` on both `aarch64` and `arm64ec`.
+//! ADR-0004 ships `aarch64-pc-windows-msvc`. On that target
+//! `fearless_simd` 1.3.0 already compiles NEON. The intrinsic below also
+//! compiles for `arm64ec`; that crate does not, so this job does not build
+//! an ARM64EC image.
 
 /// Add the first lanes of two `f32x4` values with NEON.
 ///

@@ -4,7 +4,7 @@ date: 2026-12-01
 decision-makers: Nicolas Jullien
 ---
 
-# Ship separate native ARM64 and ARM64EC binaries, and leave Arm64X for the mirror
+# Ship native ARM64 and x64, and leave ARM64EC until fearless_simd supports it
 
 ## Context and Problem Statement
 
@@ -20,73 +20,73 @@ Issue `#3` asks which of those images Lethalis ships for CLAP, for the VST3 bund
 
 ## Decision Drivers
 
-* A native ARM64 host that does not sandbox (Studio One, Cakewalk) must get a native ARM64 plugin. An x64-only or Arm64EC-only CLAP does not load there.
-* Cubase, Nuendo and REAPER must get an Arm64EC plugin if they are to run native. An x64 VST3 under emulation is the fallback, and it gives up the point of a Windows ARM64 build for those hosts.
-* Ableton and FL on an ARM PC must still get an x64 plugin.
+* A native ARM64 host that does not sandbox (Studio One, Cakewalk) must get a native ARM64 plugin. An x64-only CLAP does not load there.
+* Dependencies stay as published. A `[patch]`, or a git pin, of `fearless_simd` is not how this package gets NEON. The same preference is why the host-facing parameter names stay ASCII, and why the native CLAP is clack rather than a patched nice-plug.
+* An ARM image that calls `fearless_simd` has to actually run NEON. ADR-0007's reason for that crate is the vector backend. A scalar fallback that typechecks is the failure the crate's own authors treat as silent.
+* Ableton and FL on an ARM PC must still get an x64 plugin. Cubase, Nuendo and REAPER can load that same x64 VST3 under emulation. They do not get a native Arm64EC image until it can be NEON without a patch.
 * CLAP's one-file install path cannot hold two architectures of `Lethalis.clap`.
 * The package has to be buildable on the pinned toolchain, Rust 1.100.1. Arm64X in particular has to load in an x64 process, which is the failure in [rust-lang/rust#145154](https://github.com/rust-lang/rust/issues/145154).
-* `fearless_simd` 1.3.0 must actually emit NEON for every ARM image we ship. ADR-0007 already records that it does not, on `arm64ec`.
 
 ## Considered Options
 
 * One Arm64X image for CLAP, VST3 and the standalone, plus the existing x64 build for x64 PCs.
-* Separate images: native ARM64 and ARM64EC for the plugins, native ARM64 for the standalone, and x64 everywhere an x64 host needs it.
-* Native ARM64 only, and let Arm64EC hosts and emulated x64 hosts load the x64 plugin.
+* Separate images: native ARM64 and ARM64EC for the plugins, native ARM64 for the standalone, and x64 everywhere an x64 host needs it. NEON on the ARM64EC half comes from a `[patch]` of `fearless_simd`, or from shipping 1.3.0's scalar fallback until upstream releases the cfg.
+* Native ARM64 and x64 only. ARM64EC hosts load the x64 VST3 under emulation. No `arm64ec-win` until a crates.io release of `fearless_simd` compiles NEON for `target_arch = "arm64ec"`.
 
 ## Decision Outcome
 
-Chosen option: "Separate images", because each host kind then has a DLL it can load, and Arm64X is not yet something this toolchain has linked or loaded. The choice stays **proposed** until the `windows-11-arm` job has built both ABIs and load-checked them. That job cannot run while the GitHub mirror is dark.
+Chosen option: "Native ARM64 and x64 only", because `fearless_simd` 1.3.0 is the current crates.io release (published 2026-11-24) and it does not compile its NEON backend for `arm64ec`. The default branch has no `arm64ec` mention either (GitHub code search on `linebender/fearless_simd`, 2026-12-01). Carrying a `[patch]` would get NEON now and would also be the dependency habit this project keeps refusing. Shipping the ARM64EC image on the scalar fallback would be a DSP build that looks finished and is not. The x64 VST3 already has the SSE and AVX backends, and an Arm64EC host is allowed to load it.
+
+The choice stays **proposed** until the `windows-11-arm` job has load-checked the native ARM64 DLL. That job cannot run while the GitHub mirror is dark.
 
 What ships:
 
-* **VST3.** One bundle, three Windows folders. `x86_64-win` for x64 hosts, including Live and FL under emulation. `arm64-win` for native ARM64 hosts. `arm64ec-win` for Cubase, Nuendo and REAPER. `arm64x-win` is not in this package.
-* **CLAP.** One file per install. An x64 Windows install gets the x64 `.clap`. An ARM Windows install gets the native ARM64 `.clap` (`aarch64-pc-windows-msvc`, PE machine `0xAA64`). Cubase, REAPER, Live and FL on that same ARM PC cannot load that CLAP in-process. They use the VST3, which has a matching folder. An Arm64X `.clap` would be the one file that is native in all three host kinds. It waits on the mirror.
-* **Standalone.** The process is ours, so it is native ARM64 on an ARM PC and x64 on an x64 PC. There is no Arm64EC standalone.
+* **VST3.** `x86_64-win` and `arm64-win`. No `arm64ec-win` and no `arm64x-win`. Cubase, Nuendo and REAPER on an ARM PC load `x86_64-win` under emulation. Native hosts load `arm64-win`. Live and FL load `x86_64-win` as well.
+* **CLAP.** One file per install. An x64 Windows install gets the x64 `.clap`. An ARM Windows install gets the native ARM64 `.clap` (`aarch64-pc-windows-msvc`, PE machine `0xAA64`). That image is `target_arch = "aarch64"`, so `fearless_simd` 1.3.0 already compiles NEON for it. Cubase, REAPER, Live and FL on that same ARM PC cannot load that CLAP in-process. They use the VST3.
+* **Standalone.** Native ARM64 on an ARM PC and x64 on an x64 PC. The process is ours, so it is not Arm64EC.
 
-clap-wrapper 0.18.0 does not do this layout on its own. The top-level build calls `target_add_vst3_wrapper` without `WINDOWS_FOLDER_VST3`, and the default is a single-file `.vst3` (confirmed at configure time: "Building VST3 Single File"). A single file cannot hold three architectures. The packaging build passes `WINDOWS_FOLDER_VST3 TRUE`. The folder name comes from `CMAKE_SYSTEM_PROCESSOR` in `cmake/wrap_vst3.cmake`: `AMD64` becomes `x86_64-win`, `ARM64` becomes `arm64-win`, and any other value is used raw. `ARM64EC` would therefore land in `ARM64EC-win`. The packaging step normalizes that directory to `arm64ec-win`. There is no `arm64x` case.
+clap-wrapper 0.18.0's top-level build calls `target_add_vst3_wrapper` without `WINDOWS_FOLDER_VST3`, and the default is a single-file `.vst3` (confirmed at configure time: "Building VST3 Single File"). A single file cannot hold both `x86_64-win` and `arm64-win`. The packaging build passes `WINDOWS_FOLDER_VST3 TRUE`. `CMAKE_SYSTEM_PROCESSOR` of `AMD64` and `ARM64` already map to those two folder names in `cmake/wrap_vst3.cmake`. No rename step is required for this package.
 
-### The fearless_simd cfg fix
+### fearless_simd stays unpatched
 
-It is required. The `arm64ec-win` VST3 is an `arm64ec` image, and ADR-0007's NEON backend is compiled only for `target_arch = "aarch64"`. On `arm64ec-pc-windows-msvc`, rustc 1.100.1 reports `target_arch="arm64ec"` and `target_feature="neon"`. `core::arch::arm64ec` does not exist. `core::arch::aarch64` does: a four-wide add compiled with `rustc 1.100.1` (`--emit asm`, opt-level 3) contains `fadd v0.4s, v0.4s, v1.4s`. `fearless_simd` 1.3.0 never reaches that path. Every NEON cfg in that crate is `target_arch = "aarch64"` (the module gate is `src/lib.rs` around the `aarch64` module, and the same test is repeated in `generated.rs`, `kernel_macros.rs`, `macros.rs` and `transmute.rs`). An `arm64ec` build typechecks and then uses the scalar fallback.
+The cfg fix is real, and it is not part of this package.
 
-The native ARM64 CLAP and the standalone are `target_arch = "aarch64"`. They already get the NEON backend. No cfg change for those two.
+On `arm64ec-pc-windows-msvc`, rustc 1.100.1 reports `target_arch="arm64ec"` and `target_feature="neon"`. `core::arch::arm64ec` does not exist. `core::arch::aarch64` does: a four-wide add compiled with `rustc 1.100.1` (`--emit asm`, opt-level 3) contains `fadd v0.4s, v0.4s, v1.4s`. `fearless_simd` 1.3.0 never reaches that path. Every NEON cfg in that crate is `target_arch = "aarch64"` (the module gate is `src/lib.rs` around the `aarch64` module, and the same test is repeated in `generated.rs`, `kernel_macros.rs`, `macros.rs` and `transmute.rs`). An `arm64ec` build typechecks and then uses the scalar fallback.
 
-How to apply it, when `lethalis-simd` takes the dependency and before the `arm64ec-win` image is a product binary:
+The native ARM64 CLAP, the `arm64-win` VST3 and the standalone do not hit that gap.
 
-1. Patch `fearless_simd` so each NEON cfg becomes `any(target_arch = "aarch64", target_arch = "arm64ec")`. Leave `use core::arch::aarch64` as it is.
-2. Carry that as a `[patch]` until the same change is upstream. The algorithms stay upstream. This is the patch ADR-0007 already describes.
-3. Confirm with `cargo rustc --target arm64ec-pc-windows-msvc --emit asm` that a 4-wide kernel emits `fadd v` / `fmla` and not scalar `fadd s`.
-4. The `windows-11-arm` load check below is the load half of that confirmation. The probe DLL in `tools/windows-arm64` already exports a NEON add under that cfg, so the mirror compiles the cfg shape even while `lethalis-simd` is still a stub.
+Sending the one-line cfg upstream (`any(target_arch = "aarch64", target_arch = "arm64ec")`, `use core::arch::aarch64` unchanged) is fine. Adopting it means bumping to the crates.io release that contains it. `deny.toml` allows no git source, so a git revision is not a stand-in for that release, and a `[patch]` is not either. When that release exists, `arm64ec-win` can come back, and the mirror has to load it before it ships. Until then the ARM64EC hosts use `x86_64-win`.
 
-This merge request does not add the dependency or the patch. Nothing in the workspace calls `fearless_simd` yet, and a patch with no caller would not be exercised.
+**Nicolas can override the host half of this.** If Cubase, Nuendo and REAPER have to be in-process native before that release, the package grows `arm64ec-win` built with `fearless_simd` 1.3.0 as published, scalar backend and all. That is the override. A carried patch is not.
 
 ### Consequences
 
-* Good, because every host kind on one ARM PC has a VST3 it can load in-process, and the CLAP that native hosts load is native.
-* Good, because a broken Arm64X link cannot take the package down with it. Each image is an ordinary cargo target.
-* Bad, because an ARM install has two plugin formats doing different jobs: CLAP for native hosts, VST3 for Arm64EC and emulated x64 hosts. A later Arm64X `.clap` is what removes that split.
-* Bad, because the installer carries three VST3 DLLs on ARM instead of one Arm64X DLL. The x64 installer still ships only `x86_64-win`, the x64 `.clap` and the x64 standalone. The ARM installer ships all three VST3 folders, the native `.clap` and the native standalone. `ArchitecturesAllowed=x64compatible or arm64` and `Check: IsArm64` stay the installer shape from the plan.
-* Bad, because `fearless_simd` needs a patch before the `arm64ec` image is allowed to call it. Shipping that image on the scalar fallback would be a silent performance bug.
+* Good, because Studio One, Cakewalk and Bitwig get a native ARM64 plugin whose NEON path is the one `fearless_simd` 1.3.0 already compiles, with no patch.
+* Good, because the x64 VST3, which every Arm64EC host can load, is the same binary the x64 installer ships, SIMD dispatch included.
+* Good, because the Windows ARM CI job is one ABI. It does not wait on the ARM64EC import libraries that `xwin` 0.10.0 does not splat.
+* Bad, because Cubase, Nuendo and REAPER on an ARM PC run the plugin under emulation. A later `fearless_simd` release is what makes `arm64ec-win` worth adding.
+* Bad, because CLAP on an ARM install is invisible to those hosts, and to Live and FL. They use VST3. An Arm64X `.clap` would close that gap and is still blocked on a load we have not done, and on the same unpatched-NEON problem for its Arm64EC half.
+* Bad, because an ARM install carries two VST3 DLLs (`x86_64-win` and `arm64-win`) so the emulated hosts and the native hosts each find a match. The x64 installer ships only `x86_64-win`, the x64 `.clap` and the x64 standalone.
 
 ### Confirmation
 
 `tools/ci-windows-arm64.sh`, from the `windows-arm64` job in `.github/workflows/non-linux.yml` and from the `windows-11-arm` leg of `.github/workflows/spike-hosts.yml`:
 
-* `cargo build --locked --workspace --target arm64ec-pc-windows-msvc` on the runner, after `tools/ci-non-linux.sh` has already tested the native ARM64 host toolchain.
-* Build `tools/windows-arm64` for `aarch64-pc-windows-msvc` and for `arm64ec-pc-windows-msvc`. The cdylib exports `lethalis_probe_add4`, compiled with `core::arch::aarch64` under `any(target_arch = "aarch64", target_arch = "arm64ec")`.
-* A native ARM64 process `LoadLibraryW`s the native DLL and refuses the Arm64EC DLL. An Arm64EC process does the opposite. The loader also checks the COFF machine: `0xAA64` for the native DLL, `0xA641` (`IMAGE_FILE_MACHINE_ARM64EC`) for the Arm64EC DLL.
+* Build `tools/windows-arm64` for `aarch64-pc-windows-msvc` and `LoadLibraryW` it from the native ARM64 process. The loader checks COFF machine `0xAA64`.
+* The script does not build `arm64ec-pc-windows-msvc`. That target comes back with `arm64ec-win`.
 
-Off Windows the script exits 0 without building. GitLab's Linux job does not run it. This ADR is accepted only after that job has gone green on the mirror. An Arm64X experiment is not part of the job. Adding `/machine:arm64x` and an x64-host load of the result is a follow-up that can replace the two ARM VST3 folders and the native-only CLAP. It does not land in the same change as the first green load check.
+Off Windows the script exits 0 without building. GitLab's Linux job does not run it. This ADR is accepted only after that job has gone green on the mirror. An Arm64X link is not part of the job.
 
 What was checked from Linux on 2026-12-01, and what was not:
 
 * `cargo-xwin` 0.24.2 with rustc 1.100.1 (LLVM 23.1.5) linked a clack 0.2.0 cdylib, no GUI, for `aarch64-pc-windows-msvc`. `lethalis_arm64_shell.dll` is 153088 bytes, COFF machine `0xAA64`.
-* The same crate compiled for `arm64ec-pc-windows-msvc`. rustc invoked `lld-link /machine:arm64ec` and then failed: `xwin` 0.10.0 only splats x86, x64, arm and arm64 import libraries, and `kernel32.lib` / `softintrin.lib` were absent from `lib/arm64ec`. The Visual Studio 17.14 catalog has no non-spectre `Microsoft.VC.*.CRT.ARM64EC.Desktop` package. The ARM64 desktop CRT vsix (14.44.35207) contains `lib/arm64` only. Linking Arm64EC from this Linux sysroot is not available. The GitHub runner's MSVC install is where that link happens.
-* `cargo check --locked --workspace --all-targets --target arm64ec-pc-windows-msvc` passes on the pinned toolchain. That is a typecheck, not a link.
+* The same crate compiled for `arm64ec-pc-windows-msvc`. rustc invoked `lld-link /machine:arm64ec` and then failed: `xwin` 0.10.0 only splats x86, x64, arm and arm64 import libraries. That link is no longer on the shipping path.
+* `cargo check --locked --workspace --all-targets --target arm64ec-pc-windows-msvc` passes on the pinned toolchain. That is a typecheck of today's crates, which do not yet call `fearless_simd`.
 * clap-wrapper 0.18.0's VST3, pointed at the CLAP SDK 1.2.10 and the VST3 SDK 3.8.0 already on disk, cross-compiled with clang-cl 18.1.3. The splatted MSVC STL (Clang 19 or newer) needed `-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH`. The cargo-xwin CMake toolchain clears the standard libraries, so the final link needed `user32.lib`, `ole32.lib` and `shell32.lib`. `LethalisArm64Shell.vst3` is 941568 bytes, machine `0xAA64`. The standalone configure stopped because `guarantee_wil` had no WIL SDK. `CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES` fetches that on the runner.
-* No DLL was loaded. Wine is not a stand-in for the two ARM ABIs, and this VM is x64 Linux.
+* No DLL was loaded. Wine is not a stand-in for the ARM ABI, and this VM is x64 Linux.
+* `fearless_simd` 1.3.0 was read from the crates.io crate. NEON is gated on `target_arch = "aarch64"` only. No later version is published.
 
-Rust 1.100.1 contains the Windows TLS change from [rust-lang/rust#148799](https://github.com/rust-lang/rust/pull/148799). The 1.98.0 release notes call it "Switch the destructors implementation for thread locals on Windows to use Fiber Local Storage (FLS)", and that is the fix named on issue 145154 for an x64 process crashing inside an Arm64X DLL. Containing the fix is not the same as having loaded one. The mirror still has to do that before Arm64X is a candidate.
+Rust 1.100.1 contains the Windows TLS change from [rust-lang/rust#148799](https://github.com/rust-lang/rust/pull/148799). The 1.98.0 release notes call it "Switch the destructors implementation for thread locals on Windows to use Fiber Local Storage (FLS)", and that is the fix named on issue 145154 for an x64 process crashing inside an Arm64X DLL. Containing the fix is not a reason to ship Arm64X. The Arm64EC half of that DLL would still be scalar with `fearless_simd` 1.3.0, and the x64-host load has not been done.
 
 ## Pros and Cons of the Options
 
@@ -94,29 +94,29 @@ Rust 1.100.1 contains the Windows TLS change from [rust-lang/rust#148799](https:
 
 * Good, because one `.clap` and one VST3 DLL would load in native ARM64 hosts, Arm64EC hosts and x64 hosts. That is the layout Microsoft documents for plugins, and it is the only single-file CLAP that is native everywhere on one ARM PC.
 * Good, because the installer copies one ARM plugin instead of two.
+* Bad, because the Arm64EC half is an `arm64ec` image. With `fearless_simd` 1.3.0 that half is scalar unless we patch the crate. Arm64X does not avoid the cfg gap. It hides it inside the file every host loads.
 * Bad, because producing it means linking an `aarch64-pc-windows-msvc` staticlib and an `arm64ec-pc-windows-msvc` staticlib with `link.exe /machine:arm64x`. cargo-xwin 0.24.2 has no `arm64ec` sysroot, and this VM has no `link.exe`. The link has not been attempted.
 * Bad, because rustc 1.100.1 has the FLS fix and has never loaded an Arm64X DLL in an x64 process in this project. Issue 145154 is the failure mode if the fix is incomplete for a cdylib.
-* Bad, because clap-wrapper 0.18.0 has no `arm64x-win` mapping. We would be inventing the folder on top of an unproven link.
-* Bad, because one bad image breaks every host kind at once.
+* Bad, because clap-wrapper 0.18.0 has no `arm64x-win` mapping.
 
 ### Separate native ARM64 and ARM64EC images
 
-* Good, because the VST3 bundle covers all three host kinds with ordinary cargo targets, and the native CLAP covers the hosts that are actually native ARM64.
-* Good, because the `arm64ec` half is exactly the image ADR-0007's cfg patch is for, so the patch has a concrete caller.
+* Good, because the VST3 bundle would cover all three host kinds, and Cubase, Nuendo and REAPER would run in-process.
 * Good, because a failure is per image. The native CLAP can ship even if the Arm64EC link is still red.
-* Bad, because CLAP on an ARM install is invisible to Cubase, REAPER, Live and FL. Those hosts use VST3 until an Arm64X `.clap` exists.
-* Bad, because the Arm64EC import libraries are not in the xwin 0.10.0 splat, so the Linux cross-link of that one image is unproven. The runner has to be the first successful link.
-* Bad, because clap-wrapper's top-level build emits a single-file VST3, and its processor case does not know `arm64ec`. Both are small, and both are ours to pass in.
+* Bad, because NEON on the ARM64EC image means a `[patch]` of `fearless_simd` 1.3.0. That is the dependency change this decision is refusing. The published crate's scalar fallback would ship instead, and a voice loop would not be the NEON loop ADR-0007 measured.
+* Bad, because the ARM64EC import libraries are not in the xwin 0.10.0 splat, so the Linux cross-link of that image is unproven.
+* Bad, because clap-wrapper's top-level build emits a single-file VST3, and its processor case does not know `arm64ec`. Both are small. They are not why this option lost.
 
-### Native ARM64 only
+### Native ARM64 and x64 only
 
-* Good, because there is no `arm64ec` cfg patch, no second link, and the Linux cross-compile of the CLAP already produced a `0xAA64` DLL.
-* Good, because Bitwig can sandbox an x64 plugin, so Bitwig users would still have a fallback.
-* Bad, because Studio One and Cakewalk cannot load an x64 or Arm64EC plugin in-process, and Cubase, Nuendo and REAPER cannot load the native ARM64 DLL at all. They would run the x64 VST3 under emulation. That is a Windows ARM64 build that is native only for some hosts.
-* Bad, because it throws away the `arm64ec-pc-windows-msvc` target that ADR-0007 called out, and the NEON cfg fix with it.
+* Good, because there is no `[patch]`, no git pin, and no scalar ARM64EC image. `fearless_simd` 1.3.0 is used the way it is published, and the native ARM64 image is the target where its NEON backend already builds.
+* Good, because the Linux cross-compile of the CLAP already produced a `0xAA64` DLL, and the CI job does not need the ARM64EC sysroot.
+* Good, because Arm64EC hosts still get a plugin: the x64 VST3, which they are specified to load, and which has the x86 SIMD backends.
+* Bad, because Cubase, Nuendo and REAPER on ARM run that plugin under emulation until a crates.io `fearless_simd` compiles NEON for `arm64ec`.
+* Bad, because Studio One and Cakewalk have no sandbox, so they cannot use the x64 CLAP. They are covered by the native ARM64 CLAP and by `arm64-win`, not by the emulated VST3.
 
 ## More Information
 
-* Issue `#3`. Depends on [ADR-0002](0002-plugin-framework.md) for clack and clap-wrapper, on [ADR-0007](0007-simd.md) for the cfg patch, and on [ADR-0009](0009-ci-topology.md) for the runner. ADR-0002 is still proposed and is a different merge request. This one does not touch it.
-* Revisit Arm64X when `tools/ci-windows-arm64.sh` is green and a follow-up has linked `/machine:arm64x` and loaded that DLL from an x64 process on `windows-11-arm`. If that load works, the ARM CLAP becomes the Arm64X file and the two ARM VST3 folders can collapse into `arm64x-win`. The x64 folder stays, for x64 PCs.
-* The host split above is the one the packaging plan was written against (Bitwig 5.3 sandboxing, Cubase and Nuendo 14.0.20, REAPER on Arm64EC, Live and FL still x64). A host that ships a native build later changes which folder it picks. It does not by itself remove a folder.
+* Issue `#3`. Depends on [ADR-0002](0002-plugin-framework.md) for clack and clap-wrapper, on [ADR-0007](0007-simd.md) for `fearless_simd`, and on [ADR-0009](0009-ci-topology.md) for the runner. ADR-0002 is still proposed and is a different merge request. This one does not touch it. ADR-0007's follow-up says the cfg patch is required only if this package includes an `arm64ec` image. This decision does not include one, so that patch is not carried. Upstream can still take the cfg. We bump the crate when they release it.
+* Revisit `arm64ec-win` and Arm64X when a crates.io `fearless_simd` release gates NEON on `target_arch = "arm64ec"`. Arm64X still needs `/machine:arm64x` and an x64-process load on `windows-11-arm` after that. The x64 folder stays either way, for x64 PCs.
+* The host split above is the one the packaging plan was written against (Bitwig 5.3 sandboxing, Cubase and Nuendo 14.0.20, REAPER on Arm64EC, Live and FL still x64). A host that ships a native build later changes which folder it picks. It does not by itself add `arm64ec-win`.
