@@ -8,7 +8,9 @@
 # REUSE therefore share one Linux job. The script is tools/ci-linux.sh.
 #
 # The cargo registry, the advisory database and the downloaded tools are
-# cached. macOS and Windows are not run here.
+# cached. Windows and macOS run on the GitHub mirror (ADR-0009). The
+# `github-gate` job is absent until the project variable GITHUB_MIRROR is
+# `ready`, so a pipeline stays green before that mirror exists.
 
 workflow:
   rules:
@@ -40,6 +42,7 @@ variables:
 
 stages:
   - check
+  - gate
 
 cache:
   - key: cargo-registry-v1
@@ -62,3 +65,22 @@ check:
   stage: check
   script:
     - bash tools/ci-linux.sh
+
+# Blocking manual job. GitHub plays it after the three non-Linux jobs finish
+# and passes their results in. It is not created until GITHUB_MIRROR=ready,
+# which is a project CI variable Nicolas sets once the mirror has run once.
+github-gate:
+  stage: gate
+  image: debian:bookworm-slim
+  allow_failure: false
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $GITHUB_MIRROR == "ready"
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "develop" && $GITHUB_MIRROR == "ready"
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "main" && $GITHUB_MIRROR == "ready"
+      when: manual
+    - if: $CI_COMMIT_TAG && $GITHUB_MIRROR == "ready"
+      when: manual
+  script:
+    - bash tools/ci-github-gate.sh

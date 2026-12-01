@@ -1,0 +1,124 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Non-Linux CI. GitLab push-mirrors this repository to github.com/Nerpson/lethalis
+# and this workflow is the runner. It posts one commit status per target back
+# to the GitLab commit, then plays the `github-gate` job when that job exists.
+# ADR-0009.
+
+name: non-linux
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: non-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  GITLAB_PROJECT: Nerpson%2Flethalis
+
+jobs:
+  windows-x64:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: windows-x64-${{ hashFiles('Cargo.lock') }}
+      - name: Test
+        shell: bash
+        run: bash tools/ci-non-linux.sh
+      - name: Report the GitLab status
+        if: always()
+        shell: bash
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [[ "${{ job.status }}" == "success" ]]; then
+            bash tools/gitlab-status.sh success ci/windows-x64 "Windows x64 passed"
+          else
+            bash tools/gitlab-status.sh failed ci/windows-x64 "Windows x64 failed"
+          fi
+
+  windows-arm64:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: windows-arm64-${{ hashFiles('Cargo.lock') }}
+      - name: Test
+        shell: bash
+        run: bash tools/ci-non-linux.sh
+      - name: Report the GitLab status
+        if: always()
+        shell: bash
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [[ "${{ job.status }}" == "success" ]]; then
+            bash tools/gitlab-status.sh success ci/windows-arm64 "Windows ARM64 passed"
+          else
+            bash tools/gitlab-status.sh failed ci/windows-arm64 "Windows ARM64 failed"
+          fi
+
+  macos:
+    runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: macos-universal-${{ hashFiles('Cargo.lock') }}
+      - name: Test both slices and auval when a bundle exists
+        run: bash tools/ci-non-linux.sh
+      - name: Report the GitLab status
+        if: always()
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [[ "${{ job.status }}" == "success" ]]; then
+            bash tools/gitlab-status.sh success ci/macos "macOS passed"
+          else
+            bash tools/gitlab-status.sh failed ci/macos "macOS failed"
+          fi
+
+  report:
+    runs-on: ubuntu-24.04
+    needs: [windows-x64, windows-arm64, macos]
+    if: always()
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Play the GitLab gate
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GITHUB_WINDOWS_X64: ${{ needs.windows-x64.result }}
+          GITHUB_WINDOWS_ARM64: ${{ needs.windows-arm64.result }}
+          GITHUB_MACOS: ${{ needs.macos.result }}
+        run: bash tools/gitlab-play-gate.sh

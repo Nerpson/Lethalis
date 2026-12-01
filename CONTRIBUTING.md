@@ -94,6 +94,10 @@ reuse lint                # reuse 6.3.0
 `bash tools/ci-linux.sh` runs all of them. On GitLab it also checks the
 commit messages of the merge request.
 
+Windows and macOS are not in that script. They run from the GitHub mirror
+described in [ADR-0009](docs/adr/0009-ci-topology.md), after the one-time
+setup in [docs/dev/github-mirror.md](docs/dev/github-mirror.md).
+
 Public items need rustdoc. An `unsafe` block needs a `// SAFETY:` comment on
 that block. `lethalis-patch` and `lethalis-gui` forbid `unsafe` outright.
 Audio-thread functions say whether they allocate or lock, under a
