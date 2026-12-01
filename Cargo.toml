@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[workspace]
+resolver = "3"
+members = [
+    "crates/lethalis-assets",
+    "crates/lethalis-dsp",
+    "crates/lethalis-engine",
+    "crates/lethalis-gui",
+    "crates/lethalis-host",
+    "crates/lethalis-patch",
+    "crates/lethalis-plugin",
+    "crates/lethalis-simd",
+    "crates/lethalis-widgets",
+    "xtask",
+]
+
+[workspace.package]
+version = "0.0.0"
+authors = ["Nicolas Jullien <nicolas.jullien.nj@gmail.com>"]
+edition = "2024"
+license = "GPL-3.0-or-later"
+repository = "https://gitlab.com/Nerpson/lethalis"
+rust-version = "1.100.1"
+publish = false
+
+# Versions are required. `cargo-deny` treats a path dependency with no version
+# as a wildcard, and wildcards are denied.
+[workspace.dependencies]
+lethalis-assets = { version = "0.0.0", path = "crates/lethalis-assets" }
+lethalis-dsp = { version = "0.0.0", path = "crates/lethalis-dsp" }
+lethalis-engine = { version = "0.0.0", path = "crates/lethalis-engine" }
+lethalis-gui = { version = "0.0.0", path = "crates/lethalis-gui" }
+lethalis-host = { version = "0.0.0", path = "crates/lethalis-host" }
+lethalis-patch = { version = "0.0.0", path = "crates/lethalis-patch" }
+lethalis-simd = { version = "0.0.0", path = "crates/lethalis-simd" }
+lethalis-widgets = { version = "0.0.0", path = "crates/lethalis-widgets" }
+
+# `unsafe_code` is denied everywhere. `lethalis-simd` and `lethalis-plugin`
+# opt back in, and each `unsafe` block still needs a `// SAFETY:` comment.
+# `lethalis-patch` and `lethalis-gui` go further and forbid `unsafe`.
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "deny"
+
+# Pedantic is the baseline. The allows are the ones that fight ordinary Rust
+# more than they catch defects here.
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+undocumented_unsafe_blocks = "warn"

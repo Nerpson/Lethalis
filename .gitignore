@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+/target
+**/*.rs.bk
+
+# CI populates these. They are not source.
+.cargo-home/
+.ci-tools/
+.rustup/

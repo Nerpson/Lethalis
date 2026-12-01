@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[alias]
+xtask = "run --package xtask --"

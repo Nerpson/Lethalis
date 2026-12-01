@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Nicolas reviews the whole tree. GitLab Free does not require code-owner
+# approval; the setting is documented in docs/dev/repository-settings.md.
+* @Nerpson

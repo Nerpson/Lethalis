@@ -1,0 +1,27 @@
+version = 1
+
+[[annotations]]
+path = ["NOTICE", "Cargo.lock"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>",
+    "2026 The Lethalis contributors",
+]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "LICENSE"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2007 Free Software Foundation, Inc. <https://fsf.org/>"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# ADRs arrive from several branches and do not carry SPDX headers.
+# `closest` fills in any file under docs/adr that has none of its own.
+[[annotations]]
+path = ["docs/adr/*.md", "docs/adr/**/*.md"]
+precedence = "closest"
+SPDX-FileCopyrightText = [
+    "2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>",
+    "2026 The Lethalis contributors",
+]
+SPDX-License-Identifier = "GPL-3.0-or-later"
