@@ -1,0 +1,71 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Manual re-check of the two spike branches that cannot be proven on Linux.
+# spike/plugin-framework is the clack + clap-wrapper shell (ADR-0002).
+# spike/gui-cables is the iced editor (ADR-0005). Neither branch is merged.
+# Run this from the GitHub default branch after the push mirror exists.
+
+name: spike-hosts
+
+on:
+  workflow_dispatch:
+    inputs:
+      plugin_ref:
+        description: Git ref of the clack shell spike
+        default: spike/plugin-framework
+        type: string
+      gui_ref:
+        description: Git ref of the iced GUI spike
+        default: spike/gui-cables
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  clack-shell:
+    name: clack ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-11-arm, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.plugin_ref }}
+          path: plugin
+      - name: Build, probe, and wrap
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/ci/tools/ci-spike-clack.sh" "$GITHUB_WORKSPACE/plugin"
+
+  gui-screenshot:
+    name: gui ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-11-arm, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.gui_ref }}
+          path: gui
+      - name: Open the editor and capture the screen
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/ci/tools/ci-spike-gui.sh" "$GITHUB_WORKSPACE/gui" "$GITHUB_WORKSPACE/spike-gui.png"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gui-${{ matrix.runner }}
+          path: spike-gui.png
+          if-no-files-found: warn

@@ -64,6 +64,11 @@ cargo-deny 0.22.2 and reuse 6.3.0 are installed by that script on GitLab.
 Install the same versions locally if you want to run it. See
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+Windows x64, Windows ARM64 and macOS run on a public GitHub mirror, not on
+GitLab minutes. The decision is [ADR-0009](docs/adr/0009-ci-topology.md). The
+mirror itself is created by hand:
+[docs/dev/github-mirror.md](docs/dev/github-mirror.md).
+
 ## Contributing
 
 Contributions are welcome under the same licence. Commits need a

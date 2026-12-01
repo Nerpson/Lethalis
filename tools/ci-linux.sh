@@ -135,5 +135,24 @@ if ! cmp -s LICENSE LICENSES/GPL-3.0-or-later.txt; then
 fi
 echo "LICENSE matches LICENSES/GPL-3.0-or-later.txt"
 
+section "github gate"
+if ! GITHUB_WINDOWS_X64=success GITHUB_WINDOWS_ARM64=success GITHUB_MACOS=success \
+  bash tools/ci-github-gate.sh >/dev/null 2>&1; then
+  echo "the gate rejected three successes" >&2
+  exit 1
+fi
+if GITHUB_WINDOWS_X64=success GITHUB_WINDOWS_ARM64=failure GITHUB_MACOS=success \
+  bash tools/ci-github-gate.sh >/dev/null 2>&1; then
+  echo "the gate accepted a failed Windows ARM64 job" >&2
+  exit 1
+fi
+if GITHUB_WINDOWS_X64=success GITHUB_MACOS=success \
+  bash tools/ci-github-gate.sh >/dev/null 2>&1; then
+  echo "the gate accepted a missing Windows ARM64 result" >&2
+  exit 1
+fi
+bash tools/ci-macos-au.sh
+echo "gate script and auval skip ok"
+
 echo
 echo "linux checks passed"

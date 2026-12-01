@@ -43,10 +43,10 @@ supersedes it and says so in its own file. Spelling and broken links may be
 fixed in place.
 
 These numbers are reserved so parallel work does not collide. This ADR does
-not accept the other decisions. On `develop` the accepted files are
+not accept the other decisions. On `develop` are 0001, 0003,
 [0005](0005-gui.md), [0006](0006-thread-messaging.md) and
-[0007](0007-simd.md). This branch adds 0001 and 0003. The others are not in
-the tree yet.
+[0007](0007-simd.md). 0009 is the CI topology. 0002, 0004 and 0008 are not
+in the tree yet.
 
 | ADR | Topic | In the tree |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ the tree yet.
 | 0006 | Messaging between the audio thread, the control thread and the editor. | [0006-thread-messaging.md](0006-thread-messaging.md), on `develop` |
 | 0007 | SIMD library. | [0007-simd.md](0007-simd.md), on `develop` |
 | 0008 | Host parameter slots. | not yet |
-| 0009 | CI topology. | not yet |
+| 0009 | CI topology. | [0009-ci-topology.md](0009-ci-topology.md) |
 
 The next decision after those takes 0010.
 
