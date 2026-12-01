@@ -1,0 +1,30 @@
+[package]
+name = "lethalis-spike-host-slots"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Throwaway host-slot pool on clack. Never merged."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+clack-extensions = { version = "0.2.0", features = [
+    "audio-ports",
+    "clack-plugin",
+    "gui",
+    "params",
+    "state",
+] }
+clack-plugin = "0.2.0"
+x11 = { version = "2.21.0", features = ["xlib"] }
+
+[dev-dependencies]
+clack-extensions = { version = "0.2.0", features = [
+    "clack-host",
+    "clack-plugin",
+    "params",
+    "state",
+] }
+clack-host = { version = "0.2.0", features = ["clack-plugin"] }
