@@ -5,9 +5,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Play the blocking `github-gate` job on the GitLab pipeline for this commit,
-# handing it the three non-Linux results. The job does not exist until the
-# project variable GITHUB_MIRROR is `ready`, so a missing job is not an error:
-# the commit statuses are the record until Nicolas turns the gate on.
+# handing it the three non-Linux results. The job exists only on a
+# merge-request pipeline, and only when GITHUB_MIRROR is `ready`. A missing
+# job is not an error: develop, main, and tags have no gate, and the commit
+# statuses are still posted.
 #
 # Environment: GITLAB_TOKEN, GITLAB_SHA (or GITHUB_SHA), GITLAB_PROJECT,
 #   GITHUB_WINDOWS_X64, GITHUB_WINDOWS_ARM64, GITHUB_MACOS, GITHUB_RUN_URL.
