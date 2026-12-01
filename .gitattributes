@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+* text=auto eol=lf
+
+Cargo.lock linguist-generated
+CHANGELOG.md linguist-generated
+LICENSES/** linguist-vendored
+
+# Factory audio and screenshots. Git LFS is declared now so the first binary
+# does not land in the git history by accident.
+*.wav filter=lfs diff=lfs merge=lfs -text
+*.flac filter=lfs diff=lfs merge=lfs -text
+*.png filter=lfs diff=lfs merge=lfs -text
+*.jpg filter=lfs diff=lfs merge=lfs -text
+*.jpeg filter=lfs diff=lfs merge=lfs -text
+*.gif filter=lfs diff=lfs merge=lfs -text
+*.webp filter=lfs diff=lfs merge=lfs -text

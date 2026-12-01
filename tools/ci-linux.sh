@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Linux checks for a merge request: formatting, Clippy, tests, cargo-deny
+# and REUSE. One script so GitLab starts a single runner. Tool downloads
+# go to .ci-tools, which the pipeline caches.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+export PATH="${ROOT}/.ci-tools:${ROOT}/.ci-tools/venv/bin:${PATH}"
+
+section() {
+  printf '\n== %s ==\n' "$1"
+}
+
+install_cargo_deny() {
+  local archive
+  archive="$(mktemp)"
+  curl -fsSL --retry 3 -o "$archive" \
+    "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/cargo-deny-0.22.2-x86_64-unknown-linux-musl.tar.gz"
+  mkdir -p .ci-tools
+  tar -xzf "$archive" -C .ci-tools --strip-components=1 \
+    cargo-deny-0.22.2-x86_64-unknown-linux-musl/cargo-deny
+  rm -f "$archive"
+  chmod +x .ci-tools/cargo-deny
+}
+
+install_reuse() {
+  # The Rust image ships Python without ensurepip, so `import venv` can
+  # succeed and `python3 -m venv` still fail. Install the Debian package
+  # whenever the cached virtualenv is not already usable.
+  if [[ -x .ci-tools/venv/bin/reuse ]] && .ci-tools/venv/bin/reuse --version >/dev/null 2>&1; then
+    return 0
+  fi
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y --no-install-recommends python3 python3-venv ca-certificates
+  rm -rf .ci-tools/venv
+  python3 -m venv .ci-tools/venv
+  .ci-tools/venv/bin/pip install --disable-pip-version-check --no-cache-dir 'reuse==6.3.0'
+}
+
+require_tool() {
+  local name="$1"
+  local install="$2"
+  if "$name" --version >/dev/null 2>&1; then
+    return 0
+  fi
+  if [[ "${CI:-}" == "true" ]]; then
+    "$install"
+    return 0
+  fi
+  echo "${name} is not on PATH. CI installs it; locally, install the version named in CONTRIBUTING.md." >&2
+  exit 1
+}
+
+lint_commits() {
+  if [[ "${CI_PIPELINE_SOURCE:-}" != "merge_request_event" ]]; then
+    echo "skipped (not a merge request pipeline)"
+    return 0
+  fi
+  local base="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}"
+  if [[ -z "$base" ]]; then
+    echo "CI_MERGE_REQUEST_DIFF_BASE_SHA is empty" >&2
+    exit 1
+  fi
+  if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+    echo "base commit ${base} is not in this clone" >&2
+    exit 1
+  fi
+  local sha subject parents failed=0
+  while read -r sha; do
+    [[ -z "$sha" ]] && continue
+    parents="$(git rev-list --parents -n 1 "$sha" | wc -w)"
+    if [[ "$parents" -gt 2 ]]; then
+      continue
+    fi
+    subject="$(git log -1 --format='%s' "$sha")"
+    if ! git log -1 --format='%B' "$sha" | grep -q '^Signed-off-by: '; then
+      echo "DCO: ${sha} is missing a Signed-off-by trailer" >&2
+      echo "    ${subject}" >&2
+      failed=1
+    fi
+    if ! [[ "$subject" =~ ^(feat|fix|perf|refactor|test|docs|build|ci|chore)(\([a-z0-9-]+\))?\!?:\ .+ ]]; then
+      echo "conventional commit: ${sha}" >&2
+      echo "    ${subject}" >&2
+      failed=1
+    fi
+  done < <(git rev-list "${base}..HEAD")
+  if [[ "$failed" -ne 0 ]]; then
+    exit 1
+  fi
+  echo "sign-off and conventional subjects ok"
+}
+
+section "toolchain"
+rustup component add rustfmt clippy
+rustc --version
+
+section "commit messages"
+lint_commits
+
+require_tool cargo-deny install_cargo_deny
+require_tool reuse install_reuse
+
+section "fmt"
+cargo fmt --all -- --check
+
+section "dependency direction"
+cargo run --locked --package xtask -- check-deps
+
+section "clippy"
+cargo clippy --locked --workspace --all-targets -- -D warnings
+
+section "test"
+cargo test --locked --workspace --all-targets
+cargo test --locked --workspace --doc
+
+section "cargo-deny"
+cargo deny check
+
+section "reuse"
+reuse lint
+
+section "licence text"
+if ! cmp -s LICENSE LICENSES/GPL-3.0-or-later.txt; then
+  echo "LICENSE and LICENSES/GPL-3.0-or-later.txt differ" >&2
+  exit 1
+fi
+echo "LICENSE matches LICENSES/GPL-3.0-or-later.txt"
+
+echo
+echo "linux checks passed"

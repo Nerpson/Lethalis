@@ -1,0 +1,24 @@
+Lethalis
+Copyright (C) 2026 Nicolas Jullien and the Lethalis contributors
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+Brand: Nerpson.
+
+Third-party Rust crates are not transcribed by hand. A release generates
+that list with cargo-about. When code is ported from another project, this
+file names the project, the path and the commit, and the source file keeps
+the original copyright lines.
+
+No third-party source is vendored in this tree yet.

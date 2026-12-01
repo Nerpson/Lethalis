@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# GitLab Free includes 400 compute minutes a month, and every job pays for
+# the time the runner is alive. Formatting, Clippy, tests, cargo-deny and
+# REUSE therefore share one Linux job. The script is tools/ci-linux.sh.
+#
+# The cargo registry, the advisory database and the downloaded tools are
+# cached. macOS and Windows are not run here.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG
+
+default:
+  interruptible: true
+  image: rust:1.100.1-bookworm
+  tags:
+    - saas-linux-small-amd64
+  timeout: 30m
+  retry:
+    max: 1
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+      - api_failure
+
+variables:
+  CARGO_HOME: $CI_PROJECT_DIR/.cargo-home
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Commit-message lint compares the merge request to its base.
+  GIT_DEPTH: "0"
+  DEBIAN_FRONTEND: noninteractive
+
+stages:
+  - check
+
+cache:
+  - key: cargo-registry-v1
+    paths:
+      - .cargo-home/registry/index
+      - .cargo-home/registry/cache
+      - .cargo-home/git
+      - .cargo-home/advisory-dbs
+  - key:
+      files:
+        - Cargo.lock
+      prefix: target-1.100.1
+    paths:
+      - target
+  - key: ci-tools-v1
+    paths:
+      - .ci-tools
+
+check:
+  stage: check
+  script:
+    - bash tools/ci-linux.sh

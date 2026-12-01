@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "lethalis-gui"
+description = "The Lethalis editor: views, tabs and panels."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+lethalis-widgets.workspace = true
+lethalis-patch.workspace = true
+lethalis-host.workspace = true
+
+[lints]
+workspace = true
