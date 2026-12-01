@@ -64,10 +64,13 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: windows-arm64-${{ hashFiles('Cargo.lock') }}
+          key: windows-arm64-${{ hashFiles('Cargo.lock', 'tools/windows-arm64/Cargo.lock') }}
       - name: Test
         shell: bash
         run: bash tools/ci-non-linux.sh
+      - name: Build ARM64EC and load-check both ABIs
+        shell: bash
+        run: bash tools/ci-windows-arm64.sh
       - name: Report the GitLab status
         if: always()
         shell: bash

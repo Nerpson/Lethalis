@@ -1,7 +1,7 @@
 version = 1
 
 [[annotations]]
-path = ["NOTICE", "Cargo.lock"]
+path = ["NOTICE", "Cargo.lock", "tools/windows-arm64/Cargo.lock"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = [
     "2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>",
