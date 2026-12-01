@@ -1,0 +1,32 @@
+host aarch64
+rustc unknown
+fearless Neon(Neon { _private: () })
+pulp Neon(Neon { neon: Neon })
+reference voices=8 samples=128 checksum=-63.40246815 finite=true
+ROW backend=scalar isa=voice-loop voices=8 lanes=1 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+ROW backend=autovec isa=baseline voices=8 lanes=8 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+ROW backend=autovec isa=multiversion voices=8 lanes=8 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+ROW backend=autovec isa=neon voices=8 lanes=8 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+ROW backend=wide isa=f32x4 voices=8 lanes=4 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+ROW backend=wide isa=f32x8 voices=8 lanes=8 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+ROW backend=fearless isa=dispatch-x4 voices=8 lanes=4 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+ROW backend=fearless isa=dispatch-x8 voices=8 lanes=8 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+ROW backend=pulp isa=dispatch voices=8 lanes=4 ns_per_voice_sample=0.0000 max_abs=2.384e-7 finite=true checksum=-63.40246383
+ROW backend=macerator isa=dispatch voices=8 lanes=4 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+ROW backend=simdeez isa=dispatch voices=8 lanes=4 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+ROW backend=simdeez isa=neon voices=8 lanes=4 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-63.40246815
+reference voices=16 samples=128 checksum=-86.24385445 finite=true
+ROW backend=scalar isa=voice-loop voices=16 lanes=1 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=autovec isa=baseline voices=16 lanes=16 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=autovec isa=multiversion voices=16 lanes=16 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=autovec isa=neon voices=16 lanes=16 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=wide isa=f32x4 voices=16 lanes=4 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=wide isa=f32x8 voices=16 lanes=8 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=wide isa=f32x16 voices=16 lanes=16 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=fearless isa=dispatch-x4 voices=16 lanes=4 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=fearless isa=dispatch-x8 voices=16 lanes=8 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=fearless isa=dispatch-x16 voices=16 lanes=16 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=pulp isa=dispatch voices=16 lanes=4 ns_per_voice_sample=0.0000 max_abs=2.384e-7 finite=true checksum=-86.24385069
+ROW backend=macerator isa=dispatch voices=16 lanes=4 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=simdeez isa=dispatch voices=16 lanes=4 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
+ROW backend=simdeez isa=neon voices=16 lanes=4 ns_per_voice_sample=0.0000 max_abs=0.000e0 finite=true checksum=-86.24385445
