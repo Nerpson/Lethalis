@@ -127,10 +127,11 @@ not run on its own.
 - No signing secrets. When signing starts, those variables are masked,
   protected, and limited to a protected `release` environment. Do not add
   them to ordinary pipelines.
-- The GitHub mirror is not created by these settings. The clicks, the token
-  scopes, and the `GITHUB_MIRROR=ready` gate are in
-  [github-mirror.md](github-mirror.md). Until that variable is set, pipelines
-  stay the one Linux job.
+- The GitHub mirror is not created by these settings. The clicks and the
+  token scopes are in [github-mirror.md](github-mirror.md). The
+  `GITHUB_MIRROR=ready` gate is a merge-request job only. Pipelines on
+  protected `develop` and `main` stay the Linux job, because a Developer
+  token cannot play a manual job there.
 - Labels (`type::*`, `area::*`, `priority::*`, `phase::*`) and phase
   milestones are optional. Nothing in the pipeline reads them yet.
 

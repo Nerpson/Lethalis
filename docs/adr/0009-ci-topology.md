@@ -62,12 +62,26 @@ request. Each GitHub job posts `ci/windows-x64`, `ci/windows-arm64` or
 `ci/macos`. The `report` job then plays GitLab's `github-gate` job and passes
 those three results in.
 
-`github-gate` is a blocking manual job, and it is only created when the
-project variable `GITHUB_MIRROR` is `ready`. Until Nicolas sets that, GitLab
-pipelines stay a single Linux job and can go green before the mirror exists.
-After it is set, the pipeline stays manual until GitHub plays the gate, and
-"pipelines must succeed" will not merge a failed or unfinished matrix.
-Playing the gate by hand, without the three `success` values, fails the job.
+`github-gate` is a blocking manual job, and only on a merge-request pipeline,
+and only when the project variable `GITHUB_MIRROR` is `ready`. A merge-request
+pipeline runs on `refs/merge-requests/<id>/head`, which is not `develop` or
+`main`. Playing a manual job is allowed for someone who can update that ref.
+A Developer can. The same play on a pipeline whose ref is protected `develop`,
+`main`, or a protected tag is not: GitLab requires permission to merge or
+push to that ref, and those refs allow Maintainers only.
+
+The token therefore stays Developer. Raising it to Maintainer would let the
+copy stored on GitHub merge to the protected branches through the API. The
+merge decision is the merge-request pipeline, so that is the only place the
+gate is needed. Pipelines on `develop`, `main`, and tags stay the Linux job
+plus the commit statuses. They do not sit blocked waiting for a play that
+the token cannot make.
+
+Until `GITHUB_MIRROR` is `ready`, every GitLab pipeline is the one Linux job
+and can go green before the mirror exists. After it is set, a merge-request
+pipeline stays manual until GitHub plays the gate, and "pipelines must
+succeed" will not merge a failed or unfinished matrix. Playing the gate by
+hand, without the three `success` values, fails the job.
 
 A second workflow, `spike-hosts`, is `workflow_dispatch` only. It checks out
 `spike/plugin-framework` and builds the clack plugin, runs its tests and the
@@ -90,6 +104,10 @@ this repository.
   then plays the job.
 - Bad, because the mirror, the GitHub secret and `GITHUB_MIRROR=ready` are
   manual, and a merge request cannot see Windows or macOS until they exist.
+- Bad, because a pipeline that has already landed on `develop` or `main` is
+  not held by the gate. The hold is the merge request. A Developer token
+  cannot play a manual job on those protected refs, and the token is not a
+  Maintainer.
 - Bad, because a pipeline from a fork is not mirrored. Forks do not get the
   three runners until the commits are in this project.
 - Bad, because `auval` and the product bundle are skipped on ordinary pushes
