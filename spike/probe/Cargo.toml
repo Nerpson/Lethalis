@@ -1,0 +1,15 @@
+[package]
+name = "lethalis-spike-probe"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Loads each spike CLAP and checks sine, automation, state and tuning."
+
+[[bin]]
+name = "lethalis-spike-probe"
+path = "src/main.rs"
+
+[dependencies]
+clack-extensions = { version = "0.2.0", features = ["clack-host", "params", "state"] }
+clack-host = "0.2.0"

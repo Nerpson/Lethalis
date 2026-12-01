@@ -1,0 +1,32 @@
+[package]
+name = "lethalis-spike-truce"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Throwaway sine spike on truce. Never merged."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "lethalis-spike-truce-standalone"
+path = "src/main.rs"
+required-features = ["standalone"]
+
+[features]
+default = ["clap", "vst3", "standalone"]
+clap = ["dep:truce-clap"]
+vst3 = ["dep:truce-vst3"]
+au = ["dep:truce-au"]
+standalone = ["dep:truce-standalone"]
+
+[dependencies]
+truce = { version = "7.0.2", default-features = false }
+truce-au = { version = "7.0.2", optional = true }
+truce-clap = { version = "7.0.2", optional = true }
+truce-core = "7.0.2"
+truce-gui = { version = "7.0.2", features = ["cpu"] }
+truce-gui-types = "7.0.2"
+truce-standalone = { version = "7.0.2", optional = true, features = ["gui"] }
+truce-vst3 = { version = "7.0.2", optional = true }

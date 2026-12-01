@@ -1,0 +1,19 @@
+[package]
+name = "lethalis-spike-nice-plug"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Throwaway sine spike on nice-plug. Never merged."
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "lethalis-spike-nice-plug-standalone"
+path = "src/main.rs"
+
+[dependencies]
+baseview = "0.4.1"
+nice-plug = { version = "0.4.2", features = ["standalone"] }
+parking_lot = "0.12"

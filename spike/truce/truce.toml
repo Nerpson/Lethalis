@@ -1,0 +1,23 @@
+# Throwaway identity for the framework spike. Not the product ids.
+[vendor]
+name = "Nerpson"
+id = "com.nerpson"
+url = "https://gitlab.com/Nerpson/lethalis"
+au_manufacturer = "Nspk"
+
+# One sample, so a parameter change is not coalesced into a 32-sample chunk.
+# The crate default is 32; Lethalis wants the per-sample path.
+[automation]
+min_subblock_samples = 1
+
+[[plugin]]
+name = "Lethalis Spike Truce"
+bundle_id = "lethalis.spike.truce"
+crate = "lethalis-spike-truce"
+category = "instrument"
+description = "Throwaway sine spike"
+fourcc = "Lspk"
+au_type = "aumu"
+au_subtype = "Sine"
+vst3_subcategory = "Synth"
+midi2 = true

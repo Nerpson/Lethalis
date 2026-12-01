@@ -1,0 +1,5 @@
+target/
+*.clap
+*.so
+*.vst3
+/bundles/
