@@ -30,12 +30,12 @@ Issue `#3` asks which of those images Lethalis ships for CLAP, for the VST3 bund
 ## Considered Options
 
 * One Arm64X image for CLAP, VST3 and the standalone, plus the existing x64 build for x64 PCs.
-* Separate images: native ARM64 and ARM64EC for the plugins, native ARM64 for the standalone, and x64 everywhere an x64 host needs it. NEON on the ARM64EC half comes from a `[patch]` of `fearless_simd`, or from shipping 1.3.0's scalar fallback until upstream releases the cfg.
+* Separate images: native ARM64 and ARM64EC for the plugins, native ARM64 for the standalone, and x64 everywhere an x64 host needs it. NEON on the ARM64EC half would need a change to `fearless_simd` that 1.3.0 does not contain, or the scalar fallback.
 * Native ARM64 and x64 only. ARM64EC hosts load the x64 VST3 under emulation. No `arm64ec-win` until a crates.io release of `fearless_simd` compiles NEON for `target_arch = "arm64ec"`.
 
 ## Decision Outcome
 
-Chosen option: "Native ARM64 and x64 only", because `fearless_simd` 1.3.0 is the current crates.io release (published 2026-11-24) and it does not compile its NEON backend for `arm64ec`. The default branch has no `arm64ec` mention either (GitHub code search on `linebender/fearless_simd`, 2026-12-01). Carrying a `[patch]` would get NEON now and would also be the dependency habit this project keeps refusing. Shipping the ARM64EC image on the scalar fallback would be a DSP build that looks finished and is not. The x64 VST3 already has the SSE and AVX backends, and an Arm64EC host is allowed to load it.
+Chosen option: "Native ARM64 and x64 only". Nicolas confirmed it on 2026-12-01: ARM64EC is not part of this package. It is kept aside until a published `fearless_simd` release compiles NEON for `target_arch = "arm64ec"`. No override is taken. `fearless_simd` 1.3.0 (published 2026-11-24) does not. The default branch has no `arm64ec` mention either (GitHub code search on `linebender/fearless_simd`, 2026-12-01). We do not patch that crate, pin a git revision, or send it a change. We wait for a release. The x64 VST3 already has the SSE and AVX backends, and an Arm64EC host is allowed to load it.
 
 The choice stays **proposed** until the `windows-11-arm` job has load-checked the native ARM64 DLL. That job cannot run while the GitHub mirror is dark.
 
@@ -55,16 +55,14 @@ On `arm64ec-pc-windows-msvc`, rustc 1.100.1 reports `target_arch="arm64ec"` and 
 
 The native ARM64 CLAP, the `arm64-win` VST3 and the standalone do not hit that gap.
 
-Sending the one-line cfg upstream (`any(target_arch = "aarch64", target_arch = "arm64ec")`, `use core::arch::aarch64` unchanged) is fine. Adopting it means bumping to the crates.io release that contains it. `deny.toml` allows no git source, so a git revision is not a stand-in for that release, and a `[patch]` is not either. When that release exists, `arm64ec-win` can come back, and the mirror has to load it before it ships. Until then the ARM64EC hosts use `x86_64-win`.
-
-**Nicolas can override the host half of this.** If Cubase, Nuendo and REAPER have to be in-process native before that release, the package grows `arm64ec-win` built with `fearless_simd` 1.3.0 as published, scalar backend and all. That is the override. A carried patch is not.
+ARM64EC stays deferred. `arm64ec-win` comes back only when a crates.io release of `fearless_simd` already compiles NEON for `arm64ec`, and the mirror has loaded that DLL. We do not write that cfg into the crate, and we do not contribute to its repository. `deny.toml` allows no git source, so a git revision is not a way to jump ahead of the release. Until that release exists, Cubase, Nuendo and REAPER use `x86_64-win`. The scalar-fallback image is not an override. It is not taken.
 
 ### Consequences
 
 * Good, because Studio One, Cakewalk and Bitwig get a native ARM64 plugin whose NEON path is the one `fearless_simd` 1.3.0 already compiles, with no patch.
 * Good, because the x64 VST3, which every Arm64EC host can load, is the same binary the x64 installer ships, SIMD dispatch included.
 * Good, because the Windows ARM CI job is one ABI. It does not wait on the ARM64EC import libraries that `xwin` 0.10.0 does not splat.
-* Bad, because Cubase, Nuendo and REAPER on an ARM PC run the plugin under emulation. A later `fearless_simd` release is what makes `arm64ec-win` worth adding.
+* Bad, because Cubase, Nuendo and REAPER on an ARM PC run the plugin under emulation until a `fearless_simd` release supports NEON on `arm64ec`.
 * Bad, because CLAP on an ARM install is invisible to those hosts, and to Live and FL. They use VST3. An Arm64X `.clap` would close that gap and is still blocked on a load we have not done, and on the same unpatched-NEON problem for its Arm64EC half.
 * Bad, because an ARM install carries two VST3 DLLs (`x86_64-win` and `arm64-win`) so the emulated hosts and the native hosts each find a match. The x64 installer ships only `x86_64-win`, the x64 `.clap` and the x64 standalone.
 
@@ -117,6 +115,6 @@ Rust 1.100.1 contains the Windows TLS change from [rust-lang/rust#148799](https:
 
 ## More Information
 
-* Issue `#3`. Depends on [ADR-0002](0002-plugin-framework.md) for clack and clap-wrapper, on [ADR-0007](0007-simd.md) for `fearless_simd`, and on [ADR-0009](0009-ci-topology.md) for the runner. ADR-0002 is still proposed and is a different merge request. This one does not touch it. ADR-0007's follow-up says the cfg patch is required only if this package includes an `arm64ec` image. This decision does not include one, so that patch is not carried. Upstream can still take the cfg. We bump the crate when they release it.
-* Revisit `arm64ec-win` and Arm64X when a crates.io `fearless_simd` release gates NEON on `target_arch = "arm64ec"`. Arm64X still needs `/machine:arm64x` and an x64-process load on `windows-11-arm` after that. The x64 folder stays either way, for x64 PCs.
+* Issue `#3`. Depends on [ADR-0002](0002-plugin-framework.md) for clack and clap-wrapper, on [ADR-0007](0007-simd.md) for `fearless_simd`, and on [ADR-0009](0009-ci-topology.md) for the runner. ADR-0002 is still proposed and is a different merge request. This one does not touch it. ADR-0007's follow-up used to allow a cfg patch. That follow-up is dropped: this package does not include an `arm64ec` image, and we do not change other people's repositories. We wait for a release.
+* Revisit `arm64ec-win`, and Arm64X after it, when a crates.io `fearless_simd` release gates NEON on `target_arch = "arm64ec"`. Arm64X still needs `/machine:arm64x` and an x64-process load on `windows-11-arm` after that. The x64 folder stays either way, for x64 PCs.
 * The host split above is the one the packaging plan was written against (Bitwig 5.3 sandboxing, Cubase and Nuendo 14.0.20, REAPER on Arm64EC, Live and FL still x64). A host that ships a native build later changes which folder it picks. It does not by itself add `arm64ec-win`.
