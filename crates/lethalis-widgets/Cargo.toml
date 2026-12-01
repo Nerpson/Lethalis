@@ -1,0 +1,14 @@
+[package]
+name = "lethalis-widgets"
+version = "0.0.0"
+description = "Spike widget kit: animated knob and the cursor-fade cable shader"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+iced_baseview.workspace = true
+iced_widget.workspace = true
+pollster.workspace = true

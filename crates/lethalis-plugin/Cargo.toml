@@ -1,0 +1,21 @@
+[package]
+name = "lethalis-plugin"
+version = "0.0.0"
+description = "Thin nice-plug adapter around the Lethalis GUI spike"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "lethalis-gui-spike"
+path = "src/main.rs"
+
+[dependencies]
+lethalis-gui = { path = "../lethalis-gui" }
+lethalis-widgets = { path = "../lethalis-widgets" }
+nice-plug.workspace = true
+nice-plug-iced.workspace = true

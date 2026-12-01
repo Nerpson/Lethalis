@@ -1,0 +1,44 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/lethalis-widgets",
+    "crates/lethalis-gui",
+    "crates/lethalis-plugin",
+]
+
+[workspace.package]
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+rust-version = "1.88"
+
+[workspace.dependencies]
+iced_baseview = { version = "0.6", default-features = false, features = [
+    "wgpu",
+    "canvas",
+    "thread-pool",
+    "x11",
+    # iced_baseview calls `tracing::error!` unconditionally. Without this
+    # feature those calls do not compile.
+    "tracing",
+] }
+# Enables iced's `shader` widget. iced_baseview's `wgpu` feature turns on the
+# renderer, but the widget module is gated on iced_widget's own feature.
+iced_widget = { version = "0.14", default-features = false, features = [
+    "wgpu",
+    "canvas",
+] }
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "0.4"
+nice-plug = { version = "0.4.2", default-features = false, features = [
+    "editor",
+    "vst3",
+    "standalone",
+    "unsafe_standalone_dpi_fix",
+] }
+nice-plug-iced = { version = "0.5", default-features = false, features = [
+    "wgpu",
+    "canvas",
+    "thread-pool",
+    "x11",
+] }

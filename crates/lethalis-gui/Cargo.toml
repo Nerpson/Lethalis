@@ -1,0 +1,12 @@
+[package]
+name = "lethalis-gui"
+version = "0.0.0"
+description = "Spike editor shell. The plugin framework stays behind EditorHost."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+iced_baseview.workspace = true
+lethalis-widgets = { path = "../lethalis-widgets" }
