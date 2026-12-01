@@ -1,0 +1,30 @@
+[package]
+name = "lethalis-messaging-spike"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Throwaway spike for Lethalis ADR-0006. The spike/thread-messaging branch is never merged."
+
+[dependencies]
+atomic_float = "1.1.0"
+basedrop = "0.1.3"
+rtrb = "0.4.1"
+triple_buffer = "9.0.1"
+
+[dev-dependencies]
+arc-swap = "1.9.5"
+assert_no_alloc = { version = "1.1.2", features = ["warn_debug"] }
+criterion = "0.8.2"
+crossbeam-channel = "0.5.17"
+crossbeam-queue = "0.3.14"
+heapless = "0.9.4"
+left-right = "0.11.8"
+ringbuf = "0.6.0"
+rtgc = { version = "0.4.0", features = ["local_collector"] }
+seqlock = "0.2.0"
+simple-left-right = "0.2.3"
+
+[[bench]]
+name = "messaging"
+harness = false
