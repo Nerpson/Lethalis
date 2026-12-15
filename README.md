@@ -74,6 +74,9 @@ draw a frame there. The renderer uses the system font. Inter is not bundled.
 GitLab installs `mesa-vulkan-drivers` in `tools/ci-linux.sh`. A knob in
 this crate eases to a new value over 200 ms, cubic in-out.
 
+`VoiceMeter` paints how many voices are sounding against a capacity the
+caller passes. The skeleton editor uses eight. A larger count is clamped.
+
 cargo-deny 0.22.2 and reuse 6.3.0 are installed by that script on GitLab.
 Install the same versions locally if you want to run it. See
 [CONTRIBUTING.md](CONTRIBUTING.md).
