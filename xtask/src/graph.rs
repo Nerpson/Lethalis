@@ -36,7 +36,12 @@ const EXPECTED: &[(&str, &[&str])] = &[
     ("lethalis-patch", &[]),
     (
         "lethalis-plugin",
-        &["lethalis-assets", "lethalis-engine", "lethalis-gui"],
+        &[
+            "lethalis-assets",
+            "lethalis-engine",
+            "lethalis-gui",
+            "lethalis-host",
+        ],
     ),
     ("lethalis-simd", &[]),
     ("lethalis-widgets", &[]),

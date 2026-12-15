@@ -40,15 +40,34 @@ The note input prefers the CLAP dialect and supports only that dialect.
 The MIDI dialect is not advertised, so a later clap-wrapper build does not
 grow a per-channel MIDI parameter bank from this port.
 
-`SilentAudio::process` writes `0.0` into every output channel, for both
-32-bit and 64-bit buffers. It does not read the event list, so a note does
-not change the buffer. It returns `Sleep`: nothing is sounding and there is
-no tail, so the host may stop calling until the next event. The buffer for
-the block is still silence. The callback does not allocate or lock.
-Descriptor strings are allocated when the entry loads, on the main thread.
+`process` queues note-on, note-off, and gain automation onto the host
+boundary and calls [`SineRenderer::process`](../../crates/lethalis-engine/src/render.rs).
+The engine applies a sample-accurate gain inside the block and does not
+write it back to its atomic. When the block ends, the shell stores the last
+automated gain with `Host::set_gain` and `SineRenderer::set_gain_base`, so
+the next block and `save` both see it. The voice count copied onto the
+shared state is the engine's `VoiceCountSnapshot`.
 
-The sine renderer in `lethalis-engine` is not called. Wiring it is a later
-change.
+One parameter is registered: id `0`, name `Gain`, range `0..=1`, default
+`0.8`. Macro ids `1..=16` and slot ids `0x0001_0000` through
+`0x0001_0000 + 511` are not registered. That id is a skeleton constant.
+ADR-0008 replaces the list before a public build.
+
+State `save` and `load` run on the main thread. The bytes are schema v0,
+produced and parsed by `SineRenderer`. `load` does not run on the audio
+thread. The live engine copies the restored base into its atomic at the
+start of the next block.
+
+An idle block, with no note, is silence and returns `Sleep`. A sounding
+voice returns `Continue`. The callback does not allocate: the queues and
+the interleaved buffer are reserved in `activate`. If the callback panics,
+`catch_audio_panic` fills the buffer with silence and the panic does not
+reach the host. Descriptor strings are allocated when the entry loads, on
+the main thread.
+
+The note input still prefers the CLAP dialect and supports only that
+dialect. `CLAP_SUPPORTS_ALL_NOTE_EXPRESSIONS` is not set, and the
+`PluginAsVST3` mask is not registered. clap-wrapper is not built.
 
 ## Build
 
@@ -65,22 +84,21 @@ Windows and macOS builds of the same library are not run here.
 ## Tests
 
 ```sh
+cargo test --locked --package lethalis-plugin --test sine_gain
+cargo test --locked --package lethalis-plugin --test audio_panic
 cargo test --locked --package lethalis-plugin --test clap_load
 cargo test --locked --package lethalis-plugin --test dependencies
 cargo test --locked --package lethalis-plugin --doc
 ```
 
-`clap_load` was written first. Before the shell, it did not compile:
-`LethalisPlugin` did not implement `DefaultPluginFactory`. At the same
-point `dependencies` failed because clack 0.2.0 was not yet a normal
-dependency. The parent of the implementation commit is that red run.
+`sine_gain` was written first. Before this wiring, the stepped block stayed
+silent and the parameter extension was missing. `catch_audio_panic` and
+`SineRenderer::set_gain_base` were not defined. That red commit is the
+parent of the implementation.
 
-`clap_load` reads the id `com.nerpson.lethalis` and the three features from
-the loaded plugin, checks the ports, and processes a block that starts as
-`0.25` plus a note-on for note 69. Both channels come back as `0.0`, and a
-second block stays there. A 64-bit block does the same. In a debug test the
-`process` call is wrapped in `assert_no_alloc`, and the violation count does
-not move. A `Box` inside the same guard does move it, so a silent guard
-cannot hide an allocation. Release tests still check the silence. The guard
-crate is a dev-dependency, so a debug or release build of the cdylib does
-not link it.
+`sine_gain` plays note 69 with the gain at 0 until sample 64 and at 1 after
+it, checks both channels, saves schema v0, forces the gain to 0, loads, and
+checks that the held note sounds again. The debug run wraps `process` in
+`assert_no_alloc`. `audio_panic` panics inside the wrapper and checks that
+the buffer is silence and the panic does not escape. `clap_load` still
+checks the id, the features, and an idle block.

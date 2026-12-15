@@ -205,6 +205,23 @@ impl SineRenderer {
         Ok(())
     }
 
+    /// Store `gain` as the atomic base.
+    ///
+    /// [`process`](Self::process) copies [`Host::gain`] into the atomic at
+    /// the start of a block and does not write a sample-accurate change
+    /// back. The CLAP shell calls this after it has stored that same value
+    /// with [`Host::set_gain`], so the atomic and the host base agree with
+    /// the gain the block ended on. [`save`](Self::save) then serialises
+    /// the host base.
+    ///
+    /// # Real-time safety
+    ///
+    /// One relaxed atomic store. Does not allocate or lock, and does not
+    /// call the host.
+    pub fn set_gain_base(&self, gain: Gain) {
+        self.gain.store(gain.get(), Ordering::Relaxed);
+    }
+
     /// Render one block from `host` into interleaved stereo `output`.
     ///
     /// The host's gain base is stored in the [`atomic_float::AtomicF32`] and
@@ -716,6 +733,9 @@ mod tests {
                 .to_bits(),
             base.get().to_bits()
         );
+        // The shell stores the automated value itself. `process` still has not.
+        engine.set_gain_base(Gain::SILENT);
+        assert_eq!(engine.gain_base(), Gain::SILENT);
 
         let (mut steady, _, mut steady_host) = renderer();
         steady_host.set_gain(base);

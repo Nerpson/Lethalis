@@ -72,6 +72,27 @@ fn clack_0_2_0_is_a_normal_dependency_of_the_plugin_only() {
 }
 
 #[test]
+fn the_shell_does_not_turn_on_wrapper_note_expressions() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut sources = Vec::new();
+    collect_rust(&root.join("crates"), &mut sources);
+    collect_rust(&root.join("xtask"), &mut sources);
+    for path in &sources {
+        let text = fs::read_to_string(path).expect("rust source");
+        assert!(
+            !text.contains("CLAP_SUPPORTS_ALL_NOTE_EXPRESSIONS"),
+            "{} enables every note expression",
+            path.display()
+        );
+        assert!(
+            !text.contains("PluginAsVST3"),
+            "{} registers the wrapper note-expression mask",
+            path.display()
+        );
+    }
+}
+
+#[test]
 fn identity_rs_is_the_only_rust_copy_of_the_clap_id_and_features() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut sources = Vec::new();

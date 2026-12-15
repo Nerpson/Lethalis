@@ -22,9 +22,15 @@
 //! [`identity`]: crate::identity
 //! [`shell`]: crate::shell
 
+mod audio;
+mod guard;
 pub mod identity;
+mod params;
+mod shared;
 pub mod shell;
+mod state;
 
+pub use guard::catch_audio_panic;
 pub use shell::LethalisPlugin;
 
 /// Workspace package name.
@@ -44,10 +50,14 @@ pub const NAME: &str = "lethalis-plugin";
 /// # Examples
 ///
 /// ```
-/// assert_eq!(lethalis_plugin::DEPENDENCIES, ["lethalis-engine", "lethalis-gui", "lethalis-assets"]);
+/// assert_eq!(
+///     lethalis_plugin::DEPENDENCIES,
+///     ["lethalis-engine", "lethalis-host", "lethalis-gui", "lethalis-assets"]
+/// );
 /// ```
 pub const DEPENDENCIES: &[&str] = &[
     lethalis_engine::NAME,
+    lethalis_host::NAME,
     lethalis_gui::NAME,
     lethalis_assets::NAME,
 ];

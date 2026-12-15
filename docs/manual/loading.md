@@ -10,9 +10,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Lethalis is a CLAP instrument by Nerpson. A host that scans CLAP lists it
 as Lethalis. Its id is `com.nerpson.lethalis`.
 
-This build loads and stays silent. Playing a note does not make a sound.
-There is no editor, and moving a control is not possible yet. The tone
-comes in a later build.
+This build plays a sine. One gain control goes from silence to full level,
+and it starts at 80 percent. A host can automate that gain, including a
+change part-way through a block. Saving a project stores the gain. Opening
+the project again restores it. There is no editor yet: the gain is the
+host's own control, not a knob inside Lethalis.
 
 The plugin is not installed for you. Build the library, copy it to a file
 named `Lethalis.clap`, and give the host that file, or a folder that

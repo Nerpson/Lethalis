@@ -19,19 +19,21 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 lethalis-engine.workspace = true
+lethalis-host.workspace = true
 lethalis-gui.workspace = true
 lethalis-assets.workspace = true
 # Native CLAP, crates.io release, no patch and no git source. ADR-0002
 # chose this and is still proposed. Only this crate names it.
 clack-plugin = "=0.2.0"
-clack-extensions = { version = "=0.2.0", features = ["audio-ports", "clack-plugin", "note-ports"] }
+clack-extensions = { version = "=0.2.0", features = ["audio-ports", "clack-plugin", "note-ports", "params", "state"] }
 
 [dev-dependencies]
 uuid = { version = "1", features = ["v5"] }
 # In-process host for the load test. Same release. The cdylib does not link it.
 clack-host = { version = "=0.2.0", features = ["clack-plugin"] }
 # Host-side extension helpers for that test. A normal build does not enable them.
-clack-extensions = { version = "=0.2.0", features = ["audio-ports", "note-ports", "clack-host"] }
+clack-extensions = { version = "=0.2.0", features = ["audio-ports", "note-ports", "params", "state", "clack-host"] }
+lethalis-patch.workspace = true
 # Counts allocations inside `process` during debug tests. Not a normal
 # dependency: debug and release builds of the cdylib do not link it.
 assert_no_alloc = { version = "=1.1.2", features = ["warn_debug"] }
