@@ -70,7 +70,8 @@ sudo apt install mesa-vulkan-drivers
 
 Windows uses WARP. macOS has no wgpu software adapter, so that test does not
 draw a frame there. The renderer uses the system font. Inter is not bundled.
-GitLab installs `mesa-vulkan-drivers` in `tools/ci-linux.sh`.
+GitLab installs `mesa-vulkan-drivers` in `tools/ci-linux.sh`. A knob in
+this crate eases to a new value over 200 ms, cubic in-out.
 
 cargo-deny 0.22.2 and reuse 6.3.0 are installed by that script on GitLab.
 Install the same versions locally if you want to run it. See

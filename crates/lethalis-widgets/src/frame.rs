@@ -16,6 +16,8 @@
 
 use std::fmt;
 
+use iced_wgpu::core::Renderer as _;
+
 /// Physical size of one headless frame, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameSize {
@@ -268,6 +270,18 @@ pub fn draw_frame(size: FrameSize, clear: ClearColour) -> Result<Frame, FrameErr
     draw_frame_with(size, clear, open_software_adapter)
 }
 
+/// Draw `paint` into one software-adapter frame, then read it back.
+///
+/// The size check still happens before `open` creates a device. `paint` runs
+/// only after that, on the iced renderer, in logical pixels at scale 1.
+pub(crate) fn draw_scene(
+    size: FrameSize,
+    clear: ClearColour,
+    paint: impl FnOnce(&mut iced_wgpu::Renderer),
+) -> Result<Frame, FrameError> {
+    draw_scene_with(size, clear, paint, open_software_adapter)
+}
+
 struct SoftwareGpu {
     renderer: iced_wgpu::Renderer,
     adapter: Adapter,
@@ -364,6 +378,15 @@ fn draw_frame_with(
     clear: ClearColour,
     open: impl FnOnce() -> Result<SoftwareGpu, FrameError>,
 ) -> Result<Frame, FrameError> {
+    draw_scene_with(size, clear, |_| {}, open)
+}
+
+fn draw_scene_with(
+    size: FrameSize,
+    clear: ClearColour,
+    paint: impl FnOnce(&mut iced_wgpu::Renderer),
+    open: impl FnOnce() -> Result<SoftwareGpu, FrameError>,
+) -> Result<Frame, FrameError> {
     if size.is_empty() {
         return Err(FrameError::EmptyTarget {
             width: size.width,
@@ -376,6 +399,10 @@ fn draw_frame_with(
         iced_wgpu::core::Size::new(size.width, size.height),
         1.0,
     );
+    gpu.renderer.reset(iced_wgpu::core::Rectangle::with_size(
+        viewport.logical_size(),
+    ));
+    paint(&mut gpu.renderer);
     let pixels = gpu.renderer.screenshot(&viewport, clear.iced());
     if pixels.len() != expected {
         return Err(FrameError::Draw {
