@@ -284,8 +284,7 @@ fn draw_fading_cable(scale: f32) -> Result<Frame, FrameError> {
     })
 }
 
-#[cfg(test)]
-fn paint_cable(
+pub(crate) fn paint_cable(
     renderer: &mut iced_wgpu::Renderer,
     cable: &Cable,
     cursor: Point,

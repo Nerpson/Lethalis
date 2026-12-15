@@ -6,12 +6,17 @@
 //! The instrument editor.
 //!
 //! Views, tabs and panels are assembled here from `lethalis-widgets`. The
-//! editor reads and writes the patch model and the host, and it never
-//! depends on `lethalis-engine`.
+//! skeleton is one knob, the voice-count meter at a capacity of eight, and
+//! one cable between two dummy ports. The editor reads and writes the patch
+//! model and the host, and it never depends on `lethalis-engine`.
 //!
 //! `unsafe` is forbidden. An editor bug must not be a memory-safety bug.
 
 #![forbid(unsafe_code)]
+
+mod editor;
+
+pub use editor::{Editor, FramePacer, HEIGHT, Message, VOICE_CAPACITY, WIDTH, draw, surface};
 
 /// Workspace package name.
 ///

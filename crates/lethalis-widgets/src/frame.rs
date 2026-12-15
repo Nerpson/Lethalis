@@ -288,6 +288,19 @@ pub(crate) fn draw_scene(
     )
 }
 
+/// Draw `paint` into one software-adapter frame at `scale`, then read it back.
+///
+/// `size` is physical pixels. The size and scale are checked before a device
+/// is created. `paint` runs in logical pixels (`physical / scale`).
+pub(crate) fn draw_scaled(
+    size: FrameSize,
+    scale: f32,
+    clear: ClearColour,
+    paint: impl FnOnce(&mut iced_wgpu::Renderer, &iced_wgpu::graphics::Viewport),
+) -> Result<Frame, FrameError> {
+    draw_scene_with(size, scale, clear, paint, open_software_adapter)
+}
+
 /// Draw into one frame on the software adapter, then read the pixels back.
 ///
 /// `scale` is the iced viewport scale. `size` is physical pixels. `prepare`
@@ -300,7 +313,7 @@ pub(crate) fn draw_prepared_frame(
     clear: ClearColour,
     prepare: impl FnOnce(&mut iced_wgpu::Renderer, &iced_wgpu::graphics::Viewport),
 ) -> Result<Frame, FrameError> {
-    draw_scene_with(size, scale, clear, prepare, open_software_adapter)
+    draw_scaled(size, scale, clear, prepare)
 }
 
 /// Open the software adapter and hand the renderer to `body`.

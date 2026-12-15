@@ -16,18 +16,21 @@
 //! system font. Inter is not bundled in this crate.
 //!
 //! [`VoiceMeter`] draws how many voices are sounding against a capacity
-//! the caller supplies.
+//! the caller supplies. [`draw_skeleton`] paints that meter, a resting
+//! [`Knob`], and one [`Cable`] into the same headless frame.
 
 mod cable;
 mod frame;
 mod gpu;
 mod knob;
+mod skeleton;
 mod voice_meter;
 
 pub use cable::{Cable, FADE_INNER, FADE_OUTER, RibbonVertex, SEGMENTS, cursor_fade, fade_radii};
 pub use frame::{Adapter, ClearColour, Frame, FrameError, FrameSize, draw_frame};
 pub use gpu::{CablePipeline, CablePrimitive};
 pub use knob::Knob;
+pub use skeleton::{LogicalPoint, LogicalRect, Skeleton, draw_skeleton};
 pub use voice_meter::{VOICE_METER_COLOUR, VoiceMeter, VoiceMeterError};
 
 /// Workspace package name.
