@@ -13,7 +13,9 @@
 
 mod bundle;
 mod graph;
+mod pe;
 mod validate;
+mod windows;
 mod wrap;
 
 use std::env;
@@ -23,6 +25,9 @@ pub use bundle::{install_clap, macos_info_plist, require_clap_file_name};
 pub use validate::{
     pluginval_arguments, require_clap_validator_report, require_pluginval_report,
     require_steinberg_validator_report, steinberg_validator_arguments, validator_pins,
+};
+pub use windows::{
+    inspect_pe, project_windows, require_windows_vst3_module, windows_x64_vst3_layout,
 };
 pub use wrap::{project_workspace, projection, wrapper_pin};
 
@@ -54,6 +59,7 @@ pub fn run(args: impl Iterator<Item = String>) -> u8 {
         Some("bundle") => bundle_command(&args[1..]),
         Some("wrap") => wrap_command(&args[1..]),
         Some("validate") => validate_command(&args[1..]),
+        Some("wrap-windows") => wrap_windows_command(&args[1..]),
         Some(other) => {
             eprintln!("unknown command: {other}");
             print_help();
@@ -123,6 +129,23 @@ fn validate_command(args: &[String]) -> u8 {
     }
 }
 
+fn wrap_windows_command(args: &[String]) -> u8 {
+    if !args.is_empty() {
+        eprintln!("wrap-windows takes no arguments");
+        return 2;
+    }
+    match windows::project_windows(&workspace_root()) {
+        Ok(path) => {
+            println!("{}", path.display());
+            0
+        }
+        Err(error) => {
+            eprintln!("wrap-windows failed: {error}");
+            1
+        }
+    }
+}
+
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
@@ -139,12 +162,15 @@ Commands:
   bundle        Copy the built cdylib to Lethalis.clap
   wrap          Project that CLAP to Lethalis.vst3 and a standalone
   validate      Run clap-validator 0.3.2 and pluginval 1.0.4
+  wrap-windows  Project the Windows x64 cdylib to an x86_64-win VST3
   help          Show this help
 
 `bundle` and `wrap` do not build the plugin. Build `lethalis-plugin`
 and run `bundle` first. `wrap` fetches clap-wrapper 0.18.0 and does not
-edit it. `validate` uses those bundles and does not sign them. GitLab
-runs tools/ci-linux.sh, which includes those steps."
+edit it. `validate` uses those bundles and does not sign them.
+`wrap-windows` does not call Cargo either: build the Windows cdylib
+with cargo-xwin first. GitLab runs tools/ci-linux.sh for the Linux
+checks and tools/ci-windows-x64.sh for the Windows bundle."
     );
 }
 
@@ -189,6 +215,12 @@ mod tests {
     #[test]
     fn validate_rejects_extra_arguments() {
         let args = ["validate".to_owned(), "--strict".to_owned()];
+        assert_eq!(run(args.into_iter()), 2);
+    }
+
+    #[test]
+    fn wrap_windows_rejects_extra_arguments() {
+        let args = ["wrap-windows".to_owned(), "--release".to_owned()];
         assert_eq!(run(args.into_iter()), 2);
     }
 }

@@ -59,11 +59,22 @@ target_add_vst3_wrapper(
     WINDOWS_FOLDER_VST3 TRUE
 )
 
-add_executable(lethalis_as_standalone)
-target_add_standalone_wrapper(
-    TARGET lethalis_as_standalone
-    OUTPUT_NAME "${LETHALIS_PRODUCT_NAME}"
-    BUNDLE_IDENTIFIER "${LETHALIS_APP_BUNDLE_ID}"
-    HOSTED_CLAP_NAME "${LETHALIS_PRODUCT_NAME}"
-    PLUGIN_INDEX 0
-)
+# cargo-xwin's toolchain leaves the default Windows libraries empty, so the
+# module has to name the ones the unmodified wrapper and the VST3 SDK call.
+if(WIN32)
+    target_link_libraries(lethalis_as_vst3 PRIVATE user32 ole32 shell32 gdi32 advapi32 uuid)
+endif()
+
+# The Linux job builds the standalone. The Windows x64 cross build does
+# not: that artifact is the VST3 folder only.
+option(LETHALIS_BUILD_STANDALONE "Also build the standalone" ON)
+if(LETHALIS_BUILD_STANDALONE)
+    add_executable(lethalis_as_standalone)
+    target_add_standalone_wrapper(
+        TARGET lethalis_as_standalone
+        OUTPUT_NAME "${LETHALIS_PRODUCT_NAME}"
+        BUNDLE_IDENTIFIER "${LETHALIS_APP_BUNDLE_ID}"
+        HOSTED_CLAP_NAME "${LETHALIS_PRODUCT_NAME}"
+        PLUGIN_INDEX 0
+    )
+endif()
