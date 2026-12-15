@@ -1,0 +1,69 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Project the built CLAP through clap-wrapper 0.18.0, unmodified.
+# FetchContent clones the tag. The clone is not edited, and the sources are not vendored.
+# The ids are cache variables from `cargo xtask wrap`, which reads identity.rs.
+# This file does not copy them.
+
+cmake_minimum_required(VERSION 3.21)
+project(lethalis-wrappers LANGUAGES C CXX)
+
+# The wrapper's own lists set this only for targets created in its
+# directory. The VST3 module is created here, so the static libraries it
+# links are created here too, and they have to be position-independent.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+foreach(needed IN ITEMS
+    LETHALIS_PRODUCT_NAME
+    LETHALIS_VST3_PROCESSOR_UUID
+    LETHALIS_VST3_BUNDLE_ID
+    LETHALIS_APP_BUNDLE_ID)
+  if(NOT DEFINED ${needed} OR "${${needed}}" STREQUAL "")
+    message(FATAL_ERROR "lethalis-wrappers: ${needed} is required")
+  endif()
+endforeach()
+
+# The released top-level project documents CLAP_WRAPPER_WINDOWS_SINGLE_FILE
+# and then does not read it. The folder layout comes from the function
+# argument WINDOWS_FOLDER_VST3 below, which the 0.18.0 sources do honour.
+# Both stay in the "folder, not a single file" position.
+set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES ON CACHE BOOL "" FORCE)
+set(CLAP_SUPPORTS_ALL_NOTE_EXPRESSIONS OFF CACHE BOOL "" FORCE)
+set(CLAP_WRAPPER_WINDOWS_SINGLE_FILE OFF CACHE BOOL "" FORCE)
+set(CLAP_WRAPPER_BUILD_AUV2 OFF CACHE BOOL "" FORCE)
+set(CLAP_WRAPPER_BUILD_AUV3 OFF CACHE BOOL "" FORCE)
+set(CLAP_WRAPPER_BUILD_AAX OFF CACHE BOOL "" FORCE)
+set(CLAP_WRAPPER_BUILD_STANDALONE OFF CACHE BOOL "" FORCE)
+set(CLAP_WRAPPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(CLAP_WRAPPER_COPY_AFTER_BUILD OFF CACHE BOOL "" FORCE)
+
+include(FetchContent)
+FetchContent_Declare(
+    clap-wrapper
+    GIT_REPOSITORY https://github.com/free-audio/clap-wrapper.git
+    GIT_TAG v0.18.0
+    GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(clap-wrapper)
+
+add_library(lethalis_as_vst3 MODULE)
+target_add_vst3_wrapper(
+    TARGET lethalis_as_vst3
+    OUTPUT_NAME "${LETHALIS_PRODUCT_NAME}"
+    SUPPORTS_ALL_NOTE_EXPRESSIONS OFF
+    SINGLE_PLUGIN_TUID "${LETHALIS_VST3_PROCESSOR_UUID}"
+    BUNDLE_IDENTIFIER "${LETHALIS_VST3_BUNDLE_ID}"
+    WINDOWS_FOLDER_VST3 TRUE
+)
+
+add_executable(lethalis_as_standalone)
+target_add_standalone_wrapper(
+    TARGET lethalis_as_standalone
+    OUTPUT_NAME "${LETHALIS_PRODUCT_NAME}"
+    BUNDLE_IDENTIFIER "${LETHALIS_APP_BUNDLE_ID}"
+    HOSTED_CLAP_NAME "${LETHALIS_PRODUCT_NAME}"
+    PLUGIN_INDEX 0
+)

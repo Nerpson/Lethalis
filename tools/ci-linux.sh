@@ -185,6 +185,37 @@ if ! grep -q -a "the editor is an embedded native window" "$clap"; then
 fi
 echo "Lethalis.clap matches the cdylib and includes the editor"
 
+install_cmake() {
+  # clap-wrapper 0.18.0 sets CMP0149. CMake learned that policy in 3.27.
+  # Bookworm ships 3.25, so the job uses the Kitware 3.28.6 binary.
+  local version="3.28.6"
+  if [[ -x .ci-tools/cmake/bin/cmake ]] \
+    && .ci-tools/cmake/bin/cmake --version | grep -q "cmake version ${version}"; then
+    return 0
+  fi
+  local archive
+  archive="$(mktemp)"
+  curl -fsSL --retry 3 -o "$archive" \
+    "https://github.com/Kitware/CMake/releases/download/v${version}/cmake-${version}-linux-x86_64.tar.gz"
+  rm -rf .ci-tools/cmake ".ci-tools/cmake-${version}-linux-x86_64"
+  tar -xzf "$archive" -C .ci-tools
+  rm -f "$archive"
+  mv ".ci-tools/cmake-${version}-linux-x86_64" .ci-tools/cmake
+}
+
+section "vst3 and standalone"
+# clap-wrapper 0.18.0 is fetched by the CMake project. The clone is not
+# patched. AUv2 and the Windows toolchains are not configured here.
+if [[ "${CI:-}" == "true" ]]; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y --no-install-recommends g++ pkg-config libx11-dev libasound2-dev xvfb xauth ca-certificates curl
+  install_cmake
+  export PATH="${ROOT}/.ci-tools/cmake/bin:${PATH}"
+fi
+cmake --version
+cargo run --locked --package xtask -- wrap
+
 section "cargo-deny"
 cargo deny check
 

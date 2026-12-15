@@ -6,10 +6,10 @@
 //! Format exports for Lethalis.
 //!
 //! This is the only crate that depends on a plugin framework. The CLAP
-//! cdylib is [`shell`]. VST3, Audio Unit and the standalone app are not
-//! exported yet: they are a later projection of this CLAP, and this crate
-//! does not build that projection. ADR-0002 records the route and is still
-//! proposed.
+//! cdylib is [`shell`]. VST3 and the standalone app are a projection of
+//! that CLAP, built by `cargo xtask wrap` from clap-wrapper 0.18.0. This
+//! crate does not link the wrapper. Audio Unit is not built. ADR-0002
+//! records the route and is still proposed.
 //!
 //! Permanent host identifiers are in [`identity`]. They were generated
 //! once and are covered by tests that recompute the VST3 class ids.

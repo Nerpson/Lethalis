@@ -20,9 +20,20 @@ patches, forks, or proposes a change to clack.
 
 The shape follows
 [ADR-0002](https://gitlab.com/Nerpson/lethalis/-/merge_requests/2), which is
-still proposed. A green test here does not accept that ADR. clap-wrapper is
-not built, so there is no VST3, Audio Unit, or standalone app yet. Windows
-and macOS runs of the shell are not part of this change.
+still proposed. A green test here does not accept that ADR. `cargo xtask wrap`
+fetches clap-wrapper tag `v0.18.0` (commit `c3a2531`) and does not edit
+that tree. The released lists set CMake policy `CMP0149`, so the build
+needs CMake 3.27 or newer. The Linux job installs the Kitware 3.28.6
+binary, because its image ships 3.25. It builds a Linux `Lethalis.vst3` and a standalone named
+`Lethalis`. The factory announces one class, `kVstAudioEffectClass`, with
+the processor id from `identity.rs`. The edit controller id stays reserved
+and is not passed to the build. Note-expression forwarding stays off.
+Windows is configured as a folder bundle (`WINDOWS_FOLDER_VST3`, and
+`CLAP_WRAPPER_WINDOWS_SINGLE_FILE` off) whose folders for this milestone
+are `x86_64-win` and `arm64-win`. This job does not cross-compile those
+folders, and it does not build AUv2. The standalone's macOS bundle id is
+`com.nerpson.lethalis.app`. Windows and macOS runs of the shell are not
+part of this change.
 
 ## What a host is told
 
@@ -102,6 +113,7 @@ passes when `DISPLAY` is unset.
 ```sh
 cargo build --locked --package lethalis-plugin --lib
 cargo xtask bundle
+cargo xtask wrap
 ```
 
 On Linux that writes `target/debug/liblethalis_plugin.so` and copies it to
@@ -115,6 +127,10 @@ directory whose `Info.plist` identifier is `identity::BUNDLE_ID_CLAP`
 (`com.nerpson.lethalis.clap`). Windows copies the dll to the same file
 name. This repository does not install the copy into a host scan folder.
 `tools/ci-linux.sh` builds the cdylib, runs `bundle`, and checks the copy.
+It then runs `cargo xtask wrap`, which writes `Lethalis.vst3` and the
+`Lethalis` standalone and starts that standalone. No audio device still
+counts as a start. A missing display does not: the wrapper opens an X11
+window, so the CI job uses Xvfb.
 
 ## Tests
 

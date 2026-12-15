@@ -33,6 +33,17 @@ the editor. Give the host that file, or a folder that contains it. On
 Linux `Lethalis.clap` is the library itself under the name the host
 expects. On macOS it is a bundle whose id is `com.nerpson.lethalis.clap`.
 
+To project that CLAP, run:
+
+```sh
+cargo xtask wrap
+```
+
+On Linux that writes `Lethalis.vst3` and a standalone named `Lethalis`.
+The standalone's macOS bundle id is `com.nerpson.lethalis.app`. The VST3
+announces one class id, the processor id. A start with no audio device
+is a successful start.
+
 What has been checked is an in-process load on Linux: the id and the
 feature list, a stereo output, the sine, the gain round-trip, and the
 editor extension. The editor window itself is not opened unless a display

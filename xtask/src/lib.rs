@@ -13,11 +13,13 @@
 
 mod bundle;
 mod graph;
+mod wrap;
 
 use std::env;
 use std::path::PathBuf;
 
 pub use bundle::{install_clap, macos_info_plist, require_clap_file_name};
+pub use wrap::{project_workspace, projection, wrapper_pin};
 
 /// Run one xtask command.
 ///
@@ -45,6 +47,7 @@ pub fn run(args: impl Iterator<Item = String>) -> u8 {
             2
         }
         Some("bundle") => bundle_command(&args[1..]),
+        Some("wrap") => wrap_command(&args[1..]),
         Some(other) => {
             eprintln!("unknown command: {other}");
             print_help();
@@ -74,6 +77,28 @@ fn bundle_command(args: &[String]) -> u8 {
     }
 }
 
+fn wrap_command(args: &[String]) -> u8 {
+    let release = match args {
+        [] => false,
+        [flag] if flag == "--release" => true,
+        _ => {
+            eprintln!("wrap accepts only --release");
+            return 2;
+        }
+    };
+    match wrap::project_workspace(&workspace_root(), release) {
+        Ok(projected) => {
+            println!("{}", projected.vst3.display());
+            println!("{}", projected.standalone.display());
+            0
+        }
+        Err(error) => {
+            eprintln!("wrap failed: {error}");
+            1
+        }
+    }
+}
+
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
@@ -88,10 +113,12 @@ Usage: cargo xtask <command>
 Commands:
   check-deps    Fail if a workspace crate depends on one the graph forbids
   bundle        Copy the built cdylib to Lethalis.clap
+  wrap          Project that CLAP to Lethalis.vst3 and a standalone
   help          Show this help
 
-`bundle` does not build the plugin. Build `lethalis-plugin` first.
-GitLab runs tools/ci-linux.sh, which includes that build and this copy."
+`bundle` and `wrap` do not build the plugin. Build `lethalis-plugin`
+and run `bundle` first. `wrap` fetches clap-wrapper 0.18.0 and does not
+edit it. GitLab runs tools/ci-linux.sh, which includes those steps."
     );
 }
 
@@ -124,6 +151,12 @@ mod tests {
     #[test]
     fn bundle_rejects_extra_arguments() {
         let args = ["bundle".to_owned(), "--strict".to_owned()];
+        assert_eq!(run(args.into_iter()), 2);
+    }
+
+    #[test]
+    fn wrap_rejects_extra_arguments() {
+        let args = ["wrap".to_owned(), "--strict".to_owned()];
         assert_eq!(run(args.into_iter()), 2);
     }
 }

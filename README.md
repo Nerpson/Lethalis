@@ -18,8 +18,8 @@ eight-voice sine, and saves the gain as schema v0. A host can parent the
 iced editor; without a display that window is not opened.
 [`lethalis-dsp`](crates/lethalis-dsp) renders the voices.
 [`lethalis-engine`](crates/lethalis-engine) mixes them from the host's notes
-and gain without allocating. VST3, Audio Unit and the standalone app are
-not built.
+and gain without allocating. `cargo xtask wrap` projects that CLAP to
+a Linux VST3 and a standalone app. Audio Unit is not built.
 
 Copyright (C) 2026 Nicolas Jullien and the Lethalis contributors.
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
@@ -37,7 +37,7 @@ Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE)
 | `lethalis-widgets` | Editor widgets, the modulation-cable layer, and a headless iced frame. |
 | `lethalis-gui` | The editor. `unsafe` is forbidden. Does not depend on the engine. |
 | `lethalis-plugin` | CLAP cdylib on clack. The only crate that depends on the plugin framework. |
-| `xtask` | `cargo xtask check-deps` and `cargo xtask bundle` (writes `Lethalis.clap`). |
+| `xtask` | `cargo xtask check-deps`, `cargo xtask bundle` (writes `Lethalis.clap`), and `cargo xtask wrap` (VST3 and standalone). |
 
 Edges that exist today: dsp → simd; engine → dsp, patch, host; assets →
 patch; gui → widgets, patch, host; plugin → engine, host, gui, assets. Nothing
