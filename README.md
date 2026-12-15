@@ -29,7 +29,7 @@ Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE)
 | `lethalis-host` | Host bridge (parameters, transport, events, state) and a test double. |
 | `lethalis-engine` | Compile a patch, swap it at a block boundary, run the voices. |
 | `lethalis-assets` | Wavetable and sample import. Off the audio thread. |
-| `lethalis-widgets` | Editor widgets and the modulation-cable layer. |
+| `lethalis-widgets` | Editor widgets, the modulation-cable layer, and a headless iced frame. |
 | `lethalis-gui` | The editor. `unsafe` is forbidden. Does not depend on the engine. |
 | `lethalis-plugin` | CLAP, VST3 and standalone. The only future framework dependency. |
 | `xtask` | `cargo xtask check-deps` and, later, bundle and package tasks. |
@@ -59,6 +59,18 @@ The Linux CI script also runs formatting, Clippy, cargo-deny and REUSE:
 ```sh
 bash tools/ci-linux.sh
 ```
+
+`lethalis-widgets` draws one iced frame on wgpu's software adapter, with no
+window. The test checks the frame size and the clear colour. A target with a
+zero side is refused before a device is created. Linux needs lavapipe:
+
+```sh
+sudo apt install mesa-vulkan-drivers
+```
+
+Windows uses WARP. macOS has no wgpu software adapter, so that test does not
+draw a frame there. The renderer uses the system font. Inter is not bundled.
+GitLab installs `mesa-vulkan-drivers` in `tools/ci-linux.sh`.
 
 cargo-deny 0.22.2 and reuse 6.3.0 are installed by that script on GitLab.
 Install the same versions locally if you want to run it. See

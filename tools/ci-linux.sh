@@ -118,6 +118,36 @@ cargo run --locked --package xtask -- check-deps
 section "clippy"
 cargo clippy --locked --workspace --all-targets -- -D warnings
 
+section "software vulkan"
+# The headless iced frame test asks wgpu for its CPU adapter. On Linux that
+# is lavapipe, which the stock Rust image does not ship.
+if [[ "${CI:-}" == "true" ]]; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+  icd=""
+  for candidate in \
+    /usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
+    /usr/share/vulkan/icd.d/lvp_icd.json
+  do
+    if [[ -f "$candidate" ]]; then
+      icd="$candidate"
+      break
+    fi
+  done
+  if [[ -z "$icd" ]]; then
+    echo "lavapipe ICD was not installed" >&2
+    exit 1
+  fi
+  # Use lavapipe only. A hardware ICD in the same package cannot open a
+  # device on the GitLab runner, and that failure can hide the software one.
+  export VK_DRIVER_FILES="$icd"
+  export VK_ICD_FILENAMES="$icd"
+  echo "lavapipe ICD: $icd"
+else
+  echo "local run uses the host Vulkan software adapter (mesa-vulkan-drivers)"
+fi
+
 section "test"
 cargo test --locked --workspace --all-targets
 cargo test --locked --workspace --doc
