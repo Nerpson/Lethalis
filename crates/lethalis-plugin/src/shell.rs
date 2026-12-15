@@ -15,8 +15,8 @@
 //! schema v0 and are parsed on the main thread. The main thread also
 //! parents the iced editor through [`crate::gui`].
 //!
-//! VST3, Audio Unit and the standalone app are a later projection of this
-//! same CLAP. They are not built here.
+//! VST3 and the standalone app are a projection of this CLAP, built outside
+//! this crate by `cargo xtask wrap`. Audio Unit is not built here.
 //!
 //! # Real-time safety
 //!
