@@ -10,12 +10,15 @@
 //! test. It does not own the patch and it does not talk to the host.
 //!
 //! [`draw_frame`] paints one iced frame on wgpu's software adapter and does
-//! not open a window, so a later widget test has a frame to sample. The
-//! renderer uses iced's system font. Inter is not bundled in this crate.
+//! not open a window, so a later widget test has a frame to sample. [`Knob`]
+//! eases to a new value over 200 ms, cubic in-out. The renderer uses iced's
+//! system font. Inter is not bundled in this crate.
 
 mod frame;
+mod knob;
 
 pub use frame::{Adapter, ClearColour, Frame, FrameError, FrameSize, draw_frame};
+pub use knob::Knob;
 
 /// Workspace package name.
 ///
