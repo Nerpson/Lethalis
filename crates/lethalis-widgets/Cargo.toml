@@ -18,7 +18,11 @@ publish.workspace = true
 # The `iced` crate always links `iced_winit`, and a real window is out of
 # scope here. `pollster` blocks on wgpu's async adapter request.
 [dependencies]
+bytemuck = { version = "1", features = ["derive"] }
 iced_wgpu = "0.14"
+# The shader widget lives in `iced_widget`. The `iced` crate always links a
+# window, which this crate does not open.
+iced_widget = { version = "0.14", default-features = false, features = ["wgpu"] }
 pollster = "0.4"
 
 [lints]

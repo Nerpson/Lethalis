@@ -279,7 +279,39 @@ pub(crate) fn draw_scene(
     clear: ClearColour,
     paint: impl FnOnce(&mut iced_wgpu::Renderer),
 ) -> Result<Frame, FrameError> {
-    draw_scene_with(size, clear, paint, open_software_adapter)
+    draw_scene_with(
+        size,
+        1.0,
+        clear,
+        |renderer, _| paint(renderer),
+        open_software_adapter,
+    )
+}
+
+/// Draw into one frame on the software adapter, then read the pixels back.
+///
+/// `scale` is the iced viewport scale. `size` is physical pixels. `prepare`
+/// runs after the device exists and before the screenshot, so a widget can
+/// record its primitives on `renderer`.
+#[cfg(test)]
+pub(crate) fn draw_prepared_frame(
+    size: FrameSize,
+    scale: f32,
+    clear: ClearColour,
+    prepare: impl FnOnce(&mut iced_wgpu::Renderer, &iced_wgpu::graphics::Viewport),
+) -> Result<Frame, FrameError> {
+    draw_scene_with(size, scale, clear, prepare, open_software_adapter)
+}
+
+/// Open the software adapter and hand the renderer to `body`.
+///
+/// No frame is read back. The device is created because `body` needs it.
+#[cfg(test)]
+pub(crate) fn with_software_renderer<T>(
+    body: impl FnOnce(&mut iced_wgpu::Renderer) -> T,
+) -> Result<T, FrameError> {
+    let mut gpu = open_software_adapter()?;
+    Ok(body(&mut gpu.renderer))
 }
 
 struct SoftwareGpu {
@@ -371,20 +403,21 @@ fn frame_format() -> iced_wgpu::wgpu::TextureFormat {
 const SOFTWARE_ADAPTER_HINT: &str = "On Linux the software adapter is lavapipe \
      (mesa-vulkan-drivers). Windows uses WARP. macOS has no wgpu software adapter.";
 
-/// `open` is the only path that creates a device. The size check has to
-/// happen before it is called.
+/// `open` is the only path that creates a device. [`draw_scene_with`] checks
+/// the size before it is called.
 fn draw_frame_with(
     size: FrameSize,
     clear: ClearColour,
     open: impl FnOnce() -> Result<SoftwareGpu, FrameError>,
 ) -> Result<Frame, FrameError> {
-    draw_scene_with(size, clear, |_| {}, open)
+    draw_scene_with(size, 1.0, clear, |_, _| {}, open)
 }
 
 fn draw_scene_with(
     size: FrameSize,
+    scale: f32,
     clear: ClearColour,
-    paint: impl FnOnce(&mut iced_wgpu::Renderer),
+    paint: impl FnOnce(&mut iced_wgpu::Renderer, &iced_wgpu::graphics::Viewport),
     open: impl FnOnce() -> Result<SoftwareGpu, FrameError>,
 ) -> Result<Frame, FrameError> {
     if size.is_empty() {
@@ -393,16 +426,21 @@ fn draw_scene_with(
             height: size.height,
         });
     }
+    if !scale.is_finite() || scale <= 0.0 {
+        return Err(FrameError::Draw {
+            detail: format!("viewport scale {scale} is not positive"),
+        });
+    }
     let mut gpu = open()?;
     let expected = rgba_len(size)?;
     let viewport = iced_wgpu::graphics::Viewport::with_physical_size(
         iced_wgpu::core::Size::new(size.width, size.height),
-        1.0,
+        scale,
     );
     gpu.renderer.reset(iced_wgpu::core::Rectangle::with_size(
         viewport.logical_size(),
     ));
-    paint(&mut gpu.renderer);
+    paint(&mut gpu.renderer, &viewport);
     let pixels = gpu.renderer.screenshot(&viewport, clear.iced());
     if pixels.len() != expected {
         return Err(FrameError::Draw {

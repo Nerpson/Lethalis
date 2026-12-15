@@ -11,17 +11,22 @@
 //!
 //! [`draw_frame`] paints one iced frame on wgpu's software adapter and does
 //! not open a window, so a later widget test has a frame to sample. [`Knob`]
-//! eases to a new value over 200 ms, cubic in-out. The renderer uses iced's
+//! eases to a new value over 200 ms, cubic in-out. A [`Cable`] in that frame
+//! is a cubic bezier that fades around the cursor. The renderer uses iced's
 //! system font. Inter is not bundled in this crate.
 //!
 //! [`VoiceMeter`] draws how many voices are sounding against a capacity
 //! the caller supplies.
 
+mod cable;
 mod frame;
+mod gpu;
 mod knob;
 mod voice_meter;
 
+pub use cable::{Cable, FADE_INNER, FADE_OUTER, RibbonVertex, SEGMENTS, cursor_fade, fade_radii};
 pub use frame::{Adapter, ClearColour, Frame, FrameError, FrameSize, draw_frame};
+pub use gpu::{CablePipeline, CablePrimitive};
 pub use knob::Knob;
 pub use voice_meter::{VOICE_METER_COLOUR, VoiceMeter, VoiceMeterError};
 

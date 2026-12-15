@@ -63,7 +63,10 @@ bash tools/ci-linux.sh
 
 `lethalis-widgets` draws one iced frame on wgpu's software adapter, with no
 window. The test checks the frame size and the clear colour. A target with a
-zero side is refused before a device is created. Linux needs lavapipe:
+zero side is refused before a device is created. One cable in that frame is a
+32-segment cubic bezier that sags downward and fades around the cursor. The
+fade radii are 24 and 96 logical pixels, multiplied by the viewport scale.
+Linux needs lavapipe:
 
 ```sh
 sudo apt install mesa-vulkan-drivers
