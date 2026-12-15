@@ -14,7 +14,8 @@ CLAP, VST3, Audio Unit and a standalone app, written in Rust. Unlimited
 modules, modulation drawn as cables.
 
 This tree builds, tests and lints. The CLAP loads in-process, plays the
-eight-voice sine, and saves the gain as schema v0. There is no editor yet.
+eight-voice sine, and saves the gain as schema v0. A host can parent the
+iced editor; without a display that window is not opened.
 [`lethalis-dsp`](crates/lethalis-dsp) renders the voices.
 [`lethalis-engine`](crates/lethalis-engine) mixes them from the host's notes
 and gain without allocating. VST3, Audio Unit and the standalone app are

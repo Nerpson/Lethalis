@@ -12,7 +12,8 @@
 //! reach [`lethalis_engine::SineRenderer`]. A note sounds. Sample-accurate
 //! gain is stored back onto the host base and the engine atomic when the
 //! block ends, because `process` does not do that itself. State bytes are
-//! schema v0 and are parsed on the main thread.
+//! schema v0 and are parsed on the main thread. The main thread also
+//! parents the iced editor through [`crate::gui`].
 //!
 //! VST3, Audio Unit and the standalone app are a later projection of this
 //! same CLAP. They are not built here.
@@ -34,6 +35,7 @@ use clack_extensions::audio_ports::{
     AudioPortFlags, AudioPortInfo, AudioPortInfoWriter, AudioPortType, PluginAudioPorts,
     PluginAudioPortsImpl,
 };
+use clack_extensions::gui::PluginGui;
 use clack_extensions::note_ports::{
     NoteDialect, NoteDialects, NotePortInfo, NotePortInfoWriter, PluginNotePorts,
     PluginNotePortsImpl,
@@ -88,7 +90,8 @@ impl Plugin for LethalisPlugin {
             .register::<PluginAudioPorts>()
             .register::<PluginNotePorts>()
             .register::<PluginParams>()
-            .register::<PluginState>();
+            .register::<PluginState>()
+            .register::<PluginGui>();
     }
 }
 
@@ -111,16 +114,20 @@ impl DefaultPluginFactory for LethalisPlugin {
         _host: HostMainThreadHandle<'a>,
         shared: &'a ShellShared,
     ) -> Result<MainThread<'a>, PluginError> {
-        Ok(MainThread { shared })
+        Ok(MainThread {
+            shared,
+            gui: crate::gui::Session::new(),
+        })
     }
 }
 
 /// Main-thread half of the shell.
 ///
-/// It reports the ports, the gain parameter, and schema v0 state. The sine
-/// runs on [`Processor`].
+/// It reports the ports, the gain parameter, schema v0 state, and the
+/// editor window. The sine runs on [`Processor`].
 pub struct MainThread<'a> {
     shared: &'a ShellShared,
+    pub(crate) gui: crate::gui::Session,
 }
 
 impl MainThread<'_> {

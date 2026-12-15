@@ -24,6 +24,7 @@
 
 mod audio;
 mod guard;
+pub mod gui;
 pub mod identity;
 mod params;
 mod shared;
