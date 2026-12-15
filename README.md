@@ -37,7 +37,7 @@ Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE)
 | `lethalis-widgets` | Editor widgets, the modulation-cable layer, and a headless iced frame. |
 | `lethalis-gui` | The editor. `unsafe` is forbidden. Does not depend on the engine. |
 | `lethalis-plugin` | CLAP cdylib on clack. The only crate that depends on the plugin framework. |
-| `xtask` | `cargo xtask check-deps` and, later, bundle and package tasks. |
+| `xtask` | `cargo xtask check-deps` and `cargo xtask bundle` (writes `Lethalis.clap`). |
 
 Edges that exist today: dsp → simd; engine → dsp, patch, host; assets →
 patch; gui → widgets, patch, host; plugin → engine, host, gui, assets. Nothing

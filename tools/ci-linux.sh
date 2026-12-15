@@ -152,8 +152,9 @@ section "test"
 cargo test --locked --workspace --all-targets
 cargo test --locked --workspace --doc
 
-section "clap cdylib"
-# The in-process tests link the rlib. This is the host-facing shared library.
+section "clap bundle"
+# The in-process tests link the rlib. bundle only copies; it does not
+# start another Cargo, which would deadlock inside `cargo run`.
 cargo build --locked --package lethalis-plugin --lib
 so="target/debug/liblethalis_plugin.so"
 if [[ ! -f "$so" ]]; then
@@ -164,7 +165,25 @@ if ! grep -q -a clap_entry "$so"; then
   echo "CLAP cdylib is missing the clap_entry symbol" >&2
   exit 1
 fi
-echo "CLAP cdylib exports clap_entry"
+cargo run --locked --package xtask -- bundle
+clap="target/debug/Lethalis.clap"
+if [[ ! -f "$clap" ]]; then
+  echo "Lethalis.clap was not written" >&2
+  exit 1
+fi
+if [[ "$(basename "$clap")" != "Lethalis.clap" ]]; then
+  echo "bundle file name is not Lethalis.clap" >&2
+  exit 1
+fi
+if ! cmp -s "$so" "$clap"; then
+  echo "Lethalis.clap is not a copy of the cdylib" >&2
+  exit 1
+fi
+if ! grep -q -a "the editor is an embedded native window" "$clap"; then
+  echo "Lethalis.clap was built without the editor" >&2
+  exit 1
+fi
+echo "Lethalis.clap matches the cdylib and includes the editor"
 
 section "cargo-deny"
 cargo deny check

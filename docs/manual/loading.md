@@ -21,11 +21,17 @@ machine has a display, and it does not yet move the host gain. The knob,
 the meter, and the cable are still drawn by the headless checks without a
 display.
 
-The plugin is not installed for you. Build the library, copy it to a file
-named `Lethalis.clap`, and give the host that file, or a folder that
-contains it. On Linux the library produced by the build is
-`liblethalis_plugin.so`; the name the host expects on disk is
-`Lethalis.clap`. The same copy is not produced for Windows or macOS here.
+The plugin is not installed into a host folder for you. From the
+repository, build it and then run:
+
+```sh
+cargo xtask bundle
+```
+
+That writes `Lethalis.clap` next to the built library. The file includes
+the editor. Give the host that file, or a folder that contains it. On
+Linux `Lethalis.clap` is the library itself under the name the host
+expects. On macOS it is a bundle whose id is `com.nerpson.lethalis.clap`.
 
 What has been checked is an in-process load on Linux: the id and the
 feature list, a stereo output, the sine, the gain round-trip, and the

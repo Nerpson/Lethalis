@@ -14,5 +14,9 @@ repository.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[dependencies]
+# File name and bundle id. The only copy is lethalis-plugin's identity.
+lethalis-plugin.workspace = true
+
 [lints]
 workspace = true

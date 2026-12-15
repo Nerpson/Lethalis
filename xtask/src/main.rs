@@ -3,95 +3,11 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Repository tasks for Lethalis.
-//!
-//! Run with `cargo xtask <command>`. Formatting, Clippy, the test suite,
-//! cargo-deny and REUSE are invoked by `tools/ci-linux.sh`, which is also
-//! what GitLab runs. Tasks that shell out to Cargo would deadlock under
-//! `cargo run`, so those checks stay in the shell script.
-
-mod graph;
+//! Binary entry for `cargo xtask`. The commands live in the library.
 
 use std::env;
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    ExitCode::from(run(env::args().skip(1)))
-}
-
-fn run(args: impl Iterator<Item = String>) -> u8 {
-    let args: Vec<String> = args.collect();
-    match args.first().map(String::as_str) {
-        None | Some("help" | "--help" | "-h") => {
-            print_help();
-            0
-        }
-        Some("check-deps") if args.len() == 1 => match graph::check_workspace(&workspace_root()) {
-            Ok(()) => {
-                println!("dependency direction matches the workspace graph");
-                0
-            }
-            Err(error) => {
-                eprintln!("dependency direction check failed:\n{error}");
-                1
-            }
-        },
-        Some("check-deps") => {
-            eprintln!("check-deps takes no arguments");
-            2
-        }
-        Some(other) => {
-            eprintln!("unknown command: {other}");
-            print_help();
-            2
-        }
-    }
-}
-
-fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
-}
-
-fn print_help() {
-    println!(
-        "\
-lethalis xtask
-
-Usage: cargo xtask <command>
-
-Commands:
-  check-deps   Fail if a workspace crate depends on one the graph forbids
-  help          Show this help
-
-GitLab runs tools/ci-linux.sh, which calls this command and then
-fmt, clippy, test, cargo-deny and reuse lint."
-    );
-}
-
-#[cfg(test)]
-mod tests {
-    use super::run;
-
-    #[test]
-    fn help_succeeds() {
-        assert_eq!(run(std::iter::empty()), 0);
-        assert_eq!(run(["help".to_owned()].into_iter()), 0);
-    }
-
-    #[test]
-    fn an_unknown_command_fails() {
-        assert_eq!(run(["bundle".to_owned()].into_iter()), 2);
-    }
-
-    #[test]
-    fn check_deps_accepts_this_workspace() {
-        assert_eq!(run(["check-deps".to_owned()].into_iter()), 0);
-    }
-
-    #[test]
-    fn check_deps_rejects_extra_arguments() {
-        let args = ["check-deps".to_owned(), "--strict".to_owned()];
-        assert_eq!(run(args.into_iter()), 2);
-    }
+    ExitCode::from(xtask::run(env::args().skip(1)))
 }

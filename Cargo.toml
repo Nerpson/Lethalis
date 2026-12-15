@@ -36,6 +36,7 @@ lethalis-engine = { version = "0.0.0", path = "crates/lethalis-engine" }
 lethalis-gui = { version = "0.0.0", path = "crates/lethalis-gui" }
 lethalis-host = { version = "0.0.0", path = "crates/lethalis-host" }
 lethalis-patch = { version = "0.0.0", path = "crates/lethalis-patch" }
+lethalis-plugin = { version = "0.0.0", path = "crates/lethalis-plugin" }
 lethalis-simd = { version = "0.0.0", path = "crates/lethalis-simd" }
 lethalis-widgets = { version = "0.0.0", path = "crates/lethalis-widgets" }
 
