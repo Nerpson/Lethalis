@@ -216,6 +216,17 @@ fi
 cmake --version
 cargo run --locked --package xtask -- wrap
 
+section "validators"
+# clap-validator 0.3.2 and pluginval 1.0.4, released binaries. The VST3
+# SDK is the one wrap already fetched. Steinberg's validator is built
+# from that tree; this section does not clone it again. Bundles stay
+# unsigned. The Windows cross-compile is a different job.
+if [[ "${CI:-}" == "true" ]]; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get install -y --no-install-recommends ninja-build unzip
+fi
+cargo run --locked --package xtask -- validate
+
 section "cargo-deny"
 cargo deny check
 

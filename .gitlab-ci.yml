@@ -4,8 +4,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # GitLab Free includes 400 compute minutes a month, and every job pays for
-# the time the runner is alive. Formatting, Clippy, tests, cargo-deny and
-# REUSE therefore share one Linux job. The script is tools/ci-linux.sh.
+# the time the runner is alive. Formatting, Clippy, tests, cargo-deny,
+# REUSE, and the Linux validators therefore share one Linux job. The
+# script is tools/ci-linux.sh. clap-validator 0.3.2 and pluginval 1.0.4
+# run there, on the bundles that job just built. Windows and macOS
+# validators stay on the mirror.
 #
 # The cargo registry, the advisory database and the downloaded tools are
 # cached. Windows and macOS run on the GitHub mirror (ADR-0009). The
