@@ -24,7 +24,8 @@
 //!
 //! Debug test builds install `assert_no_alloc` as the global allocator and
 //! wrap the audio callback. That crate is a dev-dependency of this package
-//! only, so a debug or release build of the plugin does not link it.
+//! and of the CLAP tests in `lethalis-plugin`. A debug or release build of
+//! the plugin does not link it.
 
 /// Workspace package name.
 ///

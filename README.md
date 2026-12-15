@@ -13,10 +13,12 @@ Lethalis is a software synthesizer by [Nerpson](https://gitlab.com/Nerpson):
 CLAP, VST3, Audio Unit and a standalone app, written in Rust. Unlimited
 modules, modulation drawn as cables.
 
-This tree is the Phase 0 scaffold. It builds, tests and lints. The plugin
-does not load in a host yet. [`lethalis-dsp`](crates/lethalis-dsp) renders
-eight scalar sine voices. [`lethalis-engine`](crates/lethalis-engine) mixes
-them from the host's notes and gain without allocating.
+This tree builds, tests and lints. The CLAP loads in-process and stays
+silent: a note does not make a sound yet, and there is no editor.
+[`lethalis-dsp`](crates/lethalis-dsp) renders eight scalar sine voices.
+[`lethalis-engine`](crates/lethalis-engine) mixes them from the host's notes
+and gain without allocating. The CLAP does not call that mix yet. VST3,
+Audio Unit and the standalone app are not built.
 
 Copyright (C) 2026 Nicolas Jullien and the Lethalis contributors.
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
@@ -33,7 +35,7 @@ Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE)
 | `lethalis-assets` | Wavetable and sample import. Off the audio thread. |
 | `lethalis-widgets` | Editor widgets, the modulation-cable layer, and a headless iced frame. |
 | `lethalis-gui` | The editor. `unsafe` is forbidden. Does not depend on the engine. |
-| `lethalis-plugin` | CLAP, VST3 and standalone. The only future framework dependency. |
+| `lethalis-plugin` | CLAP cdylib on clack. The only crate that depends on the plugin framework. |
 | `xtask` | `cargo xtask check-deps` and, later, bundle and package tasks. |
 
 Edges that exist today: dsp → simd; engine → dsp, patch, host; assets →
@@ -43,7 +45,10 @@ fails the build if a crate grows an edge that is not in that list.
 
 Permanent host identifiers (CLAP id, Audio Unit codes, VST3 class ids, data
 directories) live in `lethalis-plugin` and are recorded in
-[ADR-0003](docs/adr/0003-plugin-ids-and-naming.md).
+[ADR-0003](docs/adr/0003-plugin-ids-and-naming.md). The CLAP shell reads
+them from there. How the shell is built, and what a host hears today, are
+in [the developer note](docs/dev/clap-shell.md) and
+[the loading note](docs/manual/loading.md).
 
 ## Build
 
@@ -110,3 +115,5 @@ Architecture decisions go in [docs/adr/](docs/adr/template.md).
 - [Repository settings](docs/dev/repository-settings.md)
 - [GitHub mirror](docs/dev/github-mirror.md)
 - [Phase 1 host matrix](docs/qa/host-matrix.md)
+- [CLAP shell](docs/dev/clap-shell.md)
+- [Loading the plugin](docs/manual/loading.md)
