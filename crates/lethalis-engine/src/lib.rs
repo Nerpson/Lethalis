@@ -15,6 +15,10 @@
 //! The audio-thread half of this crate must not allocate or lock. The
 //! control-thread half may. Each public function will say which half it
 //! belongs to.
+//!
+//! Debug test builds install `assert_no_alloc` as the global allocator and
+//! wrap the audio callback. That crate is a dev-dependency of this package
+//! only, so a debug or release build of the plugin does not link it.
 
 /// Workspace package name.
 ///
@@ -40,3 +44,14 @@ pub const DEPENDENCIES: &[&str] = &[
     lethalis_patch::NAME,
     lethalis_host::NAME,
 ];
+
+// Debug tests count allocations with `assert_no_alloc`. Release mode compiles
+// that allocator out (`disable_release` is the crate default), so this static
+// is debug-only too. One crate can install only one global allocator;
+// audio-callback tests share this one and must not declare another.
+#[cfg(all(test, debug_assertions))]
+#[global_allocator]
+static TEST_ALLOCATOR: assert_no_alloc::AllocDisabler = assert_no_alloc::AllocDisabler;
+
+#[cfg(test)]
+mod alloc_guard;

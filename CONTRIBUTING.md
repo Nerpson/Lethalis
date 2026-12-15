@@ -124,6 +124,12 @@ SSPL and proprietary licences are not. The merge request says which crate was
 added and why writing it ourselves was the worse option. If the crate is an
 internal one, `cargo xtask check-deps` must agree.
 
+`assert_no_alloc` is the exception. [ADR-0006](docs/adr/0006-thread-messaging.md)
+allows BSD-1-Clause for that crate only, and only as a dev-dependency of
+`lethalis-engine` used by tests. The carve-out is an `exceptions` entry in
+`deny.toml`, not a line on the allow list. Debug and release builds of the
+plugin do not link it.
+
 ## Architecture decisions
 
 A decision that would hurt to reverse is an ADR in `docs/adr/`, from

@@ -48,6 +48,13 @@ allow = [
     "OFL-1.1",
 ]
 
+# BSD-1-Clause is not on the allow list. ADR-0006 allows it for
+# `assert_no_alloc` only, as a dev-dependency used by tests. `@1.1.2` is
+# exact, so a later release does not inherit the exception.
+exceptions = [
+    { allow = ["BSD-1-Clause"], crate = "assert_no_alloc@1.1.2" },
+]
+
 [licenses.private]
 ignore = false
 
