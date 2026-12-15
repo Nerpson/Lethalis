@@ -715,6 +715,7 @@ name = "lethalis-dsp"
 version = "0.0.0"
 dependencies = [
  "lethalis-simd",
+ "libm",
 ]
 
 [[package]]
