@@ -21,7 +21,10 @@
 //! gain changes at that same offset run in their own delivery order. An
 //! offset outside `0..frames` is discarded when the block is consumed.
 //! Sample-accurate gain changes scale the rest of the block and are not
-//! written back to the atomic base.
+//! written back to the atomic base. [`SineRenderer::save`] serialises the
+//! host's gain base, so one of those changes is not the blob.
+//! [`SineRenderer::load`] parses schema v0 off the audio thread and writes
+//! the gain back to that base. [`SineRenderer::process`] does not parse.
 //!
 //! `output` is interleaved stereo. Frame `n` is `output[2n]` and
 //! `output[2n + 1]`, and both samples are the mono mix times the gain.
@@ -33,6 +36,7 @@ use std::sync::atomic::Ordering;
 use atomic_float::AtomicF32;
 use lethalis_dsp::sine::{SineVoice, VOICE_COUNT, render_eight};
 use lethalis_host::{Gain, Host, NoteEvent, NoteNumber, VoiceCount};
+use lethalis_patch::{Patch, SchemaError};
 use triple_buffer::{Input, Output};
 
 use crate::denormals::DenormalScope;
@@ -121,10 +125,91 @@ impl SineRenderer {
         Gain::new(self.gain.load(Ordering::Relaxed)).unwrap_or(Gain::SILENT)
     }
 
+    /// Schema v0 bytes for the host's gain base.
+    ///
+    /// The value is [`Host::gain`], not a sample-accurate change and not the
+    /// atomic. [`process`](Self::process) copies that base into the atomic
+    /// at the start of a block and does not write a sample-accurate change
+    /// back, so after `process` the atomic and this blob agree. A `set_gain`
+    /// that has not been through `process` is still what this returns: that
+    /// is the gain the next block will use. This method does not store into
+    /// the atomic.
+    ///
+    /// # Real-time safety
+    ///
+    /// Allocates the byte buffer. Not an audio-thread method.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the host gain is outside `0..=1`. [`Gain`] rejects those
+    /// values, so that panic is a bug in the host.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use lethalis_engine::SineRenderer;
+    /// use lethalis_host::{Gain, Host, HostDouble};
+    /// use lethalis_patch::Patch;
+    ///
+    /// let (renderer, _voices) = SineRenderer::new();
+    /// let mut host = HostDouble::new();
+    /// host.set_gain(Gain::new(0.25).expect("in range"));
+    /// let bytes = renderer.save(&host);
+    /// assert_eq!(Patch::from_bytes(&bytes).expect("schema v0").gain(), 0.25);
+    /// ```
+    #[must_use]
+    pub fn save(&self, host: &impl Host) -> Vec<u8> {
+        let patch = Patch::try_new(host.gain().get()).expect("a host gain is inside 0..=1");
+        patch.to_bytes()
+    }
+
+    /// Replace the gain base with a schema v0 blob.
+    ///
+    /// On success the host base and the atomic both become the parsed gain,
+    /// so the next [`process`](Self::process) and [`gain_base`](Self::gain_base)
+    /// agree. Voices are left as they are. The host's opaque state blob is
+    /// not replaced; the caller keeps the bytes.
+    ///
+    /// On error neither the host base nor the atomic changes.
+    ///
+    /// # Real-time safety
+    ///
+    /// Parses and may allocate. Not an audio-thread method. `process` does
+    /// not call this.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use lethalis_engine::SineRenderer;
+    /// use lethalis_host::{Gain, Host, HostDouble};
+    /// use lethalis_patch::SchemaError;
+    ///
+    /// let (renderer, _voices) = SineRenderer::new();
+    /// let mut host = HostDouble::new();
+    /// host.set_gain(Gain::UNITY);
+    /// let bytes = renderer.save(&host);
+    /// host.set_gain(Gain::SILENT);
+    /// renderer.load(&mut host, &bytes).expect("schema v0");
+    /// assert_eq!(host.gain(), Gain::UNITY);
+    /// assert_eq!(
+    ///     renderer.load(&mut host, br#"{"schema":1,"gain":0.2}"#),
+    ///     Err(SchemaError::UnknownVersion(1))
+    /// );
+    /// assert_eq!(host.gain(), Gain::UNITY);
+    /// ```
+    pub fn load(&self, host: &mut impl Host, bytes: &[u8]) -> Result<(), SchemaError> {
+        let patch = Patch::from_bytes(bytes)?;
+        let gain = Gain::new(patch.gain()).expect("schema v0 gain is inside 0..=1");
+        host.set_gain(gain);
+        self.gain.store(gain.get(), Ordering::Relaxed);
+        Ok(())
+    }
+
     /// Render one block from `host` into interleaved stereo `output`.
     ///
     /// The host's gain base is stored in the [`atomic_float::AtomicF32`] and
-    /// loaded back for the start of the block. Note-ons and note-offs take
+    /// loaded back for the start of the block. The host's state bytes are
+    /// not read and are not parsed. Note-ons and note-offs take
     /// effect at their sample offset. The voice-count snapshot published
     /// afterwards is how many envelopes have not finished. The host's notes
     /// and gain changes for this block are then cleared.
@@ -263,6 +348,7 @@ mod tests {
     use lethalis_host::{
         Gain, GainChange, Host, HostDouble, NoteNumber, NoteOff, NoteOn, SampleOffset, Velocity,
     };
+    use lethalis_patch::Patch;
 
     use super::{SineRenderer, VoiceCountSnapshot};
 
@@ -550,6 +636,102 @@ mod tests {
         let after = mxcsr();
         set_mxcsr(original);
         assert_eq!(after, cleared);
+    }
+
+    #[test]
+    fn saved_gain_renders_the_same_block_on_a_new_engine() {
+        let (mut original, _, mut host) = renderer();
+        let gain = Gain::new(0.25).expect("quarter");
+        host.set_gain(gain);
+        let bytes = original.save(&host);
+        assert_eq!(bytes, br#"{"schema":0,"gain":0.25}"#);
+        assert_eq!(original.gain_base(), Gain::SILENT);
+
+        let mut first = [0.0_f32; 256];
+        host.note_on(note_on(0, 69));
+        original.process(&mut host, RATE, &mut first);
+
+        let (mut restored, _, mut other) = renderer();
+        restored.load(&mut other, &bytes).expect("schema v0");
+        assert_eq!(other.gain(), gain);
+        assert_eq!(restored.gain_base(), gain);
+        let mut second = [0.0_f32; 256];
+        other.note_on(note_on(0, 69));
+        restored.process(&mut other, RATE, &mut second);
+        assert_same_bits(&first, &second);
+        assert!(first.iter().any(|sample| sample.abs() > 0.01));
+    }
+
+    #[test]
+    fn a_rejected_blob_keeps_the_previous_gain() {
+        let (mut engine, _, mut host) = renderer();
+        let gain = Gain::new(0.5).expect("half");
+        host.set_gain(gain);
+        let mut warmup = [0.0_f32; 64];
+        engine.process(&mut host, RATE, &mut warmup);
+        assert_eq!(engine.gain_base(), gain);
+
+        let rejected: &[&[u8]] = &[
+            b"",
+            br#"{"schema":0,"gain":0.5"#,
+            br#"{"schema":1,"gain":0.2}"#,
+            br#"{"schema":0,"gain":1.5}"#,
+            br#"{"schema":0,"gain":0.5}{}"#,
+        ];
+        for bytes in rejected {
+            let error = engine.load(&mut host, bytes).expect_err("rejected blob");
+            assert_eq!(host.gain(), gain, "{error} from {bytes:?}");
+            assert_eq!(engine.gain_base(), gain, "{bytes:?}");
+        }
+
+        let (mut control, _, mut control_host) = renderer();
+        control_host.set_gain(gain);
+        control.process(&mut control_host, RATE, &mut warmup);
+        let mut kept = [0.0_f32; 256];
+        let mut reference = [0.0_f32; 256];
+        host.note_on(note_on(0, 69));
+        control_host.note_on(note_on(0, 69));
+        engine.process(&mut host, RATE, &mut kept);
+        control.process(&mut control_host, RATE, &mut reference);
+        assert_same_bits(&kept, &reference);
+    }
+
+    #[test]
+    fn a_sample_accurate_change_is_not_the_saved_gain() {
+        let (mut engine, _, mut host) = renderer();
+        let base = Gain::new(0.5).expect("half");
+        host.set_gain(base);
+        host.note_on(note_on(0, 69));
+        host.change_gain(GainChange::new(SampleOffset::new(32), Gain::SILENT));
+        let mut automated = [0.0_f32; 256];
+        engine.process(&mut host, RATE, &mut automated);
+        assert_eq!(engine.gain_base(), base);
+        assert!(automated[200..].iter().all(|sample| sample.to_bits() == 0));
+
+        let bytes = engine.save(&host);
+        assert_eq!(
+            Patch::from_bytes(&bytes)
+                .expect("schema v0")
+                .gain()
+                .to_bits(),
+            base.get().to_bits()
+        );
+
+        let (mut steady, _, mut steady_host) = renderer();
+        steady_host.set_gain(base);
+        steady_host.note_on(note_on(0, 69));
+        let mut full = [0.0_f32; 256];
+        steady.process(&mut steady_host, RATE, &mut full);
+
+        let (mut restored, _, mut restored_host) = renderer();
+        restored
+            .load(&mut restored_host, &bytes)
+            .expect("schema v0");
+        restored_host.note_on(note_on(0, 69));
+        let mut block = [0.0_f32; 256];
+        restored.process(&mut restored_host, RATE, &mut block);
+        assert_same_bits(&block, &full);
+        assert_ne!(block[200].to_bits(), automated[200].to_bits());
     }
 
     fn stereo(mono: &[f32]) -> Vec<f32> {
