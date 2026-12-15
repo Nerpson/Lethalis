@@ -13,12 +13,17 @@
 //! not open a window, so a later widget test has a frame to sample. [`Knob`]
 //! eases to a new value over 200 ms, cubic in-out. The renderer uses iced's
 //! system font. Inter is not bundled in this crate.
+//!
+//! [`VoiceMeter`] draws how many voices are sounding against a capacity
+//! the caller supplies.
 
 mod frame;
 mod knob;
+mod voice_meter;
 
 pub use frame::{Adapter, ClearColour, Frame, FrameError, FrameSize, draw_frame};
 pub use knob::Knob;
+pub use voice_meter::{VOICE_METER_COLOUR, VoiceMeter, VoiceMeterError};
 
 /// Workspace package name.
 ///
