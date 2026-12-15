@@ -19,5 +19,14 @@ lethalis-dsp.workspace = true
 lethalis-patch.workspace = true
 lethalis-host.workspace = true
 
+# Tests wrap the audio callback in this guard. `warn_debug` is the feature
+# that publishes `violation_count`; without it a forbidden allocation aborts
+# and the count API is not compiled. The default `disable_release` feature
+# stays on, so a release test build does not run the check. This is not a
+# normal dependency: debug and release builds of the plugin must not link it.
+# ADR-0006 allows BSD-1-Clause for this crate only.
+[dev-dependencies]
+assert_no_alloc = { version = "=1.1.2", features = ["warn_debug"] }
+
 [lints]
 workspace = true
