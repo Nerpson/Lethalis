@@ -5,20 +5,27 @@
 
 //! Format exports for Lethalis.
 //!
-//! This is the only crate that will depend on a plugin framework. CLAP,
-//! VST3 and the standalone app are exported from here. Audio Unit support
-//! is a wrapper around the CLAP build and is not part of this crate's
-//! dependency graph.
+//! This is the only crate that depends on a plugin framework. The CLAP
+//! cdylib is [`shell`]. VST3, Audio Unit and the standalone app are not
+//! exported yet: they are a later projection of this CLAP, and this crate
+//! does not build that projection. ADR-0002 records the route and is still
+//! proposed.
 //!
 //! Permanent host identifiers are in [`identity`]. They were generated
 //! once and are covered by tests that recompute the VST3 class ids.
+//! [`shell`] reads those constants and does not keep a second copy.
 //!
 //! `unsafe` is allowed here because the format bindings need it. Every
-//! `unsafe` block needs a `// SAFETY:` comment.
+//! `unsafe` block needs a `// SAFETY:` comment. The CLAP entry macro owns
+//! the `unsafe` it expands; [`shell`] does not add a block of its own.
 //!
 //! [`identity`]: crate::identity
+//! [`shell`]: crate::shell
 
 pub mod identity;
+pub mod shell;
+
+pub use shell::LethalisPlugin;
 
 /// Workspace package name.
 ///

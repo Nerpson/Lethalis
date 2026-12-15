@@ -152,6 +152,20 @@ section "test"
 cargo test --locked --workspace --all-targets
 cargo test --locked --workspace --doc
 
+section "clap cdylib"
+# The in-process tests link the rlib. This is the host-facing shared library.
+cargo build --locked --package lethalis-plugin --lib
+so="target/debug/liblethalis_plugin.so"
+if [[ ! -f "$so" ]]; then
+  echo "CLAP cdylib was not produced at ${so}" >&2
+  exit 1
+fi
+if ! grep -q -a clap_entry "$so"; then
+  echo "CLAP cdylib is missing the clap_entry symbol" >&2
+  exit 1
+fi
+echo "CLAP cdylib exports clap_entry"
+
 section "cargo-deny"
 cargo deny check
 

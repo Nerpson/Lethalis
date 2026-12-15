@@ -5,11 +5,13 @@
 
 //! Allocation guard for the audio callback.
 //!
-//! `assert_no_alloc` 1.1.2 is a dev-dependency of this crate. Debug test
-//! builds install its allocator (see the crate root) and wrap
-//! [`SineRenderer::process`](crate::SineRenderer::process). Release builds
-//! compile that check out, and the plugin never links the crate. ADR-0006
-//! is the licence decision.
+//! `assert_no_alloc` 1.1.2 is a dev-dependency of this crate, and of the
+//! CLAP tests in `lethalis-plugin`. Debug test builds install its allocator
+//! (see the crate root) and wrap
+//! [`SineRenderer::process`](crate::SineRenderer::process). A debug or
+//! release build of the plugin does not link it: the plugin manifest names
+//! the crate only under `[dev-dependencies]`. ADR-0006 is the licence
+//! decision.
 
 #[cfg(debug_assertions)]
 use assert_no_alloc::{assert_no_alloc, reset_violation_count, violation_count};
@@ -100,7 +102,7 @@ fn box_inside_the_guard_increments_the_violation_count() {
 }
 
 #[test]
-fn the_guard_crate_is_only_an_engine_dev_dependency() {
+fn the_guard_crate_is_an_engine_dev_dependency() {
     let manifest = include_str!("../Cargo.toml");
     let dependencies = section(manifest, "[dependencies]");
     let dev_dependencies = section(manifest, "[dev-dependencies]");
@@ -119,11 +121,21 @@ fn the_guard_crate_is_only_an_engine_dev_dependency() {
 }
 
 #[test]
-fn the_plugin_manifest_does_not_name_the_guard_crate() {
+fn a_plugin_build_does_not_link_the_guard_crate() {
     let manifest = include_str!("../../lethalis-plugin/Cargo.toml");
+    let dependencies = section(manifest, "[dependencies]");
     assert!(
-        !manifest.contains("assert_no_alloc"),
-        "the plugin must not depend on assert_no_alloc"
+        !dependencies.contains("assert_no_alloc"),
+        "a debug or release build of the plugin must not link assert_no_alloc"
+    );
+    let dev_dependencies = section(manifest, "[dev-dependencies]");
+    assert!(
+        dev_dependencies.contains("assert_no_alloc"),
+        "the CLAP process test needs assert_no_alloc as a dev-dependency"
+    );
+    assert!(
+        dev_dependencies.contains("=1.1.2"),
+        "the plugin's test dependency must be assert_no_alloc 1.1.2"
     );
 }
 
