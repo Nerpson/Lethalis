@@ -18,6 +18,12 @@ publish.workspace = true
 lethalis-dsp.workspace = true
 lethalis-patch.workspace = true
 lethalis-host.workspace = true
+# Gain base. The audio thread loads it; `process` stores the host's base
+# into it first. Released crate, no features.
+atomic_float = "=1.1.0"
+# Voice-count snapshot. `process` publishes with `Input::write`. Released
+# crate. MPL-2.0 is already on the allow list. Not vendored.
+triple_buffer = "=9.0.1"
 
 # Tests wrap the audio callback in this guard. `warn_debug` is the feature
 # that publishes `violation_count`; without it a forbidden allocation aborts
