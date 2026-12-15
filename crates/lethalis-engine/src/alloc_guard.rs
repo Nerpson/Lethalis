@@ -6,36 +6,42 @@
 //! Allocation guard for the audio callback.
 //!
 //! `assert_no_alloc` 1.1.2 is a dev-dependency of this crate. Debug test
-//! builds install its allocator (see the crate root) and wrap `process`.
-//! Release builds compile that check out, and the plugin never links the
-//! crate. ADR-0006 is the licence decision.
+//! builds install its allocator (see the crate root) and wrap
+//! [`SineRenderer::process`](crate::SineRenderer::process). Release builds
+//! compile that check out, and the plugin never links the crate. ADR-0006
+//! is the licence decision.
 
 #[cfg(debug_assertions)]
 use assert_no_alloc::{assert_no_alloc, reset_violation_count, violation_count};
 
-/// Audio callback the guard wraps.
-///
-/// The renderer that turns notes into samples belongs to a later issue.
-/// This function is `process` for the allocation test: it writes silence
-/// and does not allocate or lock.
-///
-/// # Real-time safety
-///
-/// Does not allocate or lock. Writes silence into `output`.
-#[cfg(debug_assertions)]
-fn process(output: &mut [f32]) {
-    output.fill(0.0);
-}
-
 #[cfg(debug_assertions)]
 #[test]
 fn process_passes_the_allocation_guard() {
+    use crate::SineRenderer;
+    use lethalis_host::{
+        Gain, GainChange, Host, HostDouble, NoteNumber, NoteOff, NoteOn, SampleOffset, Velocity,
+    };
+
+    let (mut renderer, _voices) = SineRenderer::new();
+    let mut host = HostDouble::new();
+    let mut output = [0.0_f32; 256];
+    let note = NoteNumber::new(69).expect("A4");
     reset_violation_count();
-    let mut output = [0.0_f32; 128];
     let before = violation_count();
-    assert_no_alloc(|| process(&mut output));
+
+    // The host double records these calls and may allocate. The guard wraps
+    // only `process`, which is the audio callback.
+    host.set_gain(Gain::UNITY);
+    host.note_on(NoteOn::new(SampleOffset::new(0), note, Velocity::MAX));
+    assert_no_alloc(|| renderer.process(&mut host, 48_000.0, &mut output));
+
+    host.note_off(NoteOff::new(SampleOffset::new(0), note, Velocity::MIN));
+    assert_no_alloc(|| renderer.process(&mut host, 48_000.0, &mut output));
+
+    host.change_gain(GainChange::new(SampleOffset::new(8), Gain::SILENT));
+    assert_no_alloc(|| renderer.process(&mut host, 48_000.0, &mut output));
+
     assert_eq!(violation_count(), before, "process allocated or freed");
-    assert!(output.iter().all(|sample| sample.to_bits() == 0));
 }
 
 #[cfg(debug_assertions)]

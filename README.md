@@ -15,7 +15,8 @@ modules, modulation drawn as cables.
 
 This tree is the Phase 0 scaffold. It builds, tests and lints. The plugin
 does not load in a host yet. [`lethalis-dsp`](crates/lethalis-dsp) renders
-eight scalar sine voices.
+eight scalar sine voices. [`lethalis-engine`](crates/lethalis-engine) mixes
+them from the host's notes and gain without allocating.
 
 Copyright (C) 2026 Nicolas Jullien and the Lethalis contributors.
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

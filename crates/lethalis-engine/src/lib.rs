@@ -10,6 +10,10 @@
 //! is carried across the swap. Voices, modulation, telemetry and the
 //! real-time message queues live here.
 //!
+//! The walking skeleton's callback is [`SineRenderer::process`]. It mixes
+//! the eight scalar sines from the host's notes and gain, and publishes how
+//! many envelopes have not finished.
+//!
 //! # Real-time safety
 //!
 //! The audio-thread half of this crate must not allocate or lock. The
@@ -55,3 +59,7 @@ static TEST_ALLOCATOR: assert_no_alloc::AllocDisabler = assert_no_alloc::AllocDi
 
 #[cfg(test)]
 mod alloc_guard;
+mod denormals;
+mod render;
+
+pub use render::{SineRenderer, VoiceCountSnapshot};
