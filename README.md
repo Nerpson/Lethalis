@@ -80,6 +80,11 @@ this crate eases to a new value over 200 ms, cubic in-out.
 
 `VoiceMeter` paints how many voices are sounding against a capacity the
 caller passes. The skeleton editor uses eight. A larger count is clamped.
+That editor, in `lethalis-gui`, shows the knob, the meter, and one cable
+between two dummy ports. A knob message stores the gain and a telemetry
+message stores the voice count. The physical surface is the logical parent
+times the scale; a zero or negative parent has no surface. Wakes faster
+than 60 Hz do not draw.
 
 cargo-deny 0.22.2 and reuse 6.3.0 are installed by that script on GitLab.
 Install the same versions locally if you want to run it. See

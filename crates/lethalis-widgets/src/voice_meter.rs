@@ -97,18 +97,33 @@ fn unit(value: u32) -> f32 {
 }
 
 fn paint_bar(renderer: &mut iced_wgpu::Renderer, size: FrameSize, count: u32, capacity: u32) {
+    let bounds = iced_wgpu::core::Rectangle {
+        x: 0.0,
+        y: 0.0,
+        width: unit(size.width),
+        height: unit(size.height),
+    };
+    paint_in(renderer, bounds, count, capacity);
+}
+
+pub(crate) fn paint_in(
+    renderer: &mut iced_wgpu::Renderer,
+    bounds: iced_wgpu::core::Rectangle,
+    count: u32,
+    capacity: u32,
+) {
     use iced_wgpu::core::Renderer as _;
 
-    if count == 0 || capacity == 0 {
+    if count == 0 || capacity == 0 || bounds.width <= 0.0 || bounds.height <= 0.0 {
         return;
     }
-    let width = unit(size.width) * unit(count) / unit(capacity);
+    let width = bounds.width * unit(count) / unit(capacity);
     let quad = iced_wgpu::core::renderer::Quad {
         bounds: iced_wgpu::core::Rectangle {
-            x: 0.0,
-            y: 0.0,
+            x: bounds.x,
+            y: bounds.y,
             width,
-            height: unit(size.height),
+            height: bounds.height,
         },
         ..iced_wgpu::core::renderer::Quad::default()
     };

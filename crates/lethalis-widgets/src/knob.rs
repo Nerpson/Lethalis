@@ -113,15 +113,31 @@ impl Knob {
     }
 }
 
-const BACKGROUND: ClearColour = ClearColour::rgba(16.0 / 255.0, 18.0 / 255.0, 24.0 / 255.0, 1.0);
+pub(crate) const BACKGROUND: ClearColour =
+    ClearColour::rgba(16.0 / 255.0, 18.0 / 255.0, 24.0 / 255.0, 1.0);
 
 fn paint(renderer: &mut iced_wgpu::Renderer, size: FrameSize, value: f32) {
+    let bounds = iced_wgpu::core::Rectangle {
+        x: 0.0,
+        y: 0.0,
+        width: logical_px(size.width),
+        height: logical_px(size.height),
+    };
+    paint_in(renderer, bounds, value);
+}
+
+pub(crate) fn paint_in(
+    renderer: &mut iced_wgpu::Renderer,
+    bounds: iced_wgpu::core::Rectangle,
+    value: f32,
+) {
     use iced_wgpu::core::{Color, Point};
 
-    let width = logical_px(size.width);
-    let height = logical_px(size.height);
-    let center = Point::new(width * 0.5, height * 0.5);
-    let radius = (width.min(height) * 0.34).clamp(12.0, 48.0);
+    let center = Point::new(
+        bounds.x + bounds.width * 0.5,
+        bounds.y + bounds.height * 0.5,
+    );
+    let radius = (bounds.width.min(bounds.height) * 0.34).clamp(12.0, 48.0);
     fill_disc(renderer, center, radius, Color::from_rgb8(40, 42, 48));
 
     let tip = indicator_center(value, center, radius);
