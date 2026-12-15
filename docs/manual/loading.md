@@ -13,8 +13,13 @@ as Lethalis. Its id is `com.nerpson.lethalis`.
 This build plays a sine. One gain control goes from silence to full level,
 and it starts at 80 percent. A host can automate that gain, including a
 change part-way through a block. Saving a project stores the gain. Opening
-the project again restores it. There is no editor yet: the gain is the
-host's own control, not a knob inside Lethalis.
+the project again restores it. That gain is the host's own control.
+
+When a host opens the editor, Lethalis embeds an iced window in the host.
+The window is the skeleton editor's size. It is not opened unless the
+machine has a display, and it does not yet move the host gain. The knob,
+the meter, and the cable are still drawn by the headless checks without a
+display.
 
 The plugin is not installed for you. Build the library, copy it to a file
 named `Lethalis.clap`, and give the host that file, or a folder that
@@ -23,8 +28,10 @@ contains it. On Linux the library produced by the build is
 `Lethalis.clap`. The same copy is not produced for Windows or macOS here.
 
 What has been checked is an in-process load on Linux: the id and the
-feature list, a stereo output, and a block of silence. A DAW has not
-scanned this build, and Windows and macOS have not run it.
+feature list, a stereo output, the sine, the gain round-trip, and the
+editor extension. The editor window itself is not opened unless a display
+is present. A DAW has not scanned this build, and Windows and macOS have
+not run it.
 
 The developer note for the shell is
 [docs/dev/clap-shell.md](../dev/clap-shell.md).

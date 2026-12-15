@@ -69,6 +69,34 @@ The note input still prefers the CLAP dialect and supports only that
 dialect. `CLAP_SUPPORTS_ALL_NOTE_EXPRESSIONS` is not set, and the
 `PluginAsVST3` mask is not registered. clap-wrapper is not built.
 
+## Editor
+
+The main thread implements clack's GUI extension. The preferred API is an
+embedded window: X11 on Linux, Win32 on Windows, Cocoa on macOS. A floating
+window is refused, and so is Wayland. `get_size` is
+[`lethalis_gui::surface`] of the skeleton at the scale the host set, which
+starts at 1. `set_parent` opens that editor with `iced_baseview` 0.6 on
+`baseview` 0.4.1, using `raw-window-handle` 0.6 to take the host parent.
+`nice-plug-iced` is not a dependency. `lethalis-gui` does not name clack,
+baseview, or `iced_baseview`. The `iced_baseview` dependency leaves its
+default features off. `crisp` and `web-colors` change the pixels the
+headless cable test samples, once Cargo unifies features across the
+workspace.
+
+The present mode is `AutoNoVsync`. Editor settings set vsync off, and
+`iced_baseview` forces that flag off before the wgpu renderer is built.
+`iced_wgpu` 0.14 maps the flag to `AutoNoVsync`. The glue does not read an
+environment variable to choose the mode. The released compositor can still
+apply one if it is set when the window opens; this crate does not look the
+name up, and it does not branch on it. The poll interval is 1/60 s, and a
+poll that arrives sooner than the editor's 60 Hz gate does not move that
+clock.
+
+`create` does not open a display. The window is created in `set_parent` and
+shown with `show`. A test that parents a real X11 window runs only when
+`DISPLAY` is set. The headless editor test does not open a window, so it
+passes when `DISPLAY` is unset.
+
 ## Build
 
 ```sh
@@ -87,6 +115,7 @@ Windows and macOS builds of the same library are not run here.
 cargo test --locked --package lethalis-plugin --test sine_gain
 cargo test --locked --package lethalis-plugin --test audio_panic
 cargo test --locked --package lethalis-plugin --test clap_load
+cargo test --locked --package lethalis-plugin --test gui
 cargo test --locked --package lethalis-plugin --test dependencies
 cargo test --locked --package lethalis-plugin --doc
 ```
