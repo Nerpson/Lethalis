@@ -16,6 +16,10 @@ publish.workspace = true
 
 [dependencies]
 lethalis-simd.workspace = true
+# `f32::sin`, `f32::exp2` and `f32::floor` are unstable in `core` on 1.100
+# (`core_float_math`, rust-lang/rust#137578). This is the released `no_std`
+# implementation of those functions. No features beyond the default.
+libm = "0.2.16"
 
 [lints]
 workspace = true

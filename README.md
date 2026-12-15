@@ -13,8 +13,9 @@ Lethalis is a software synthesizer by [Nerpson](https://gitlab.com/Nerpson):
 CLAP, VST3, Audio Unit and a standalone app, written in Rust. Unlimited
 modules, modulation drawn as cables.
 
-This tree is the Phase 0 scaffold. It builds, tests and lints. It does not
-make sound yet, and it does not load in a host.
+This tree is the Phase 0 scaffold. It builds, tests and lints. The plugin
+does not load in a host yet. [`lethalis-dsp`](crates/lethalis-dsp) renders
+eight scalar sine voices.
 
 Copyright (C) 2026 Nicolas Jullien and the Lethalis contributors.
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
