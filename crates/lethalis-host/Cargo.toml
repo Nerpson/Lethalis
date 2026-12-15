@@ -5,7 +5,7 @@
 
 [package]
 name = "lethalis-host"
-description = "Host bridge for parameters, transport, events and state, plus a test double."
+description = "Host boundary for sample-accurate notes, one gain, an opaque state blob, and a voice-count snapshot, plus a test double."
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

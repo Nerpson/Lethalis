@@ -26,7 +26,7 @@ Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE)
 | `lethalis-simd` | `f32` SIMD facade. The only crate that will name a SIMD library. |
 | `lethalis-dsp` | Oscillators, filters, envelopes. `no_std`, no I/O, no threads. |
 | `lethalis-patch` | Patch model, presets, schema versions, undo. `unsafe` is forbidden. |
-| `lethalis-host` | Host bridge (parameters, transport, events, state) and a test double. |
+| `lethalis-host` | Host boundary: sample-accurate notes, one gain, an opaque state blob, a voice-count snapshot, and a test double. |
 | `lethalis-engine` | Compile a patch, swap it at a block boundary, run the voices. |
 | `lethalis-assets` | Wavetable and sample import. Off the audio thread. |
 | `lethalis-widgets` | Editor widgets, the modulation-cable layer, and a headless iced frame. |
