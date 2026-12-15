@@ -101,13 +101,20 @@ passes when `DISPLAY` is unset.
 
 ```sh
 cargo build --locked --package lethalis-plugin --lib
+cargo xtask bundle
 ```
 
-On Linux that writes `target/debug/liblethalis_plugin.so`. A host scan wants
-the file name from `identity::FILE_CLAP`, which is `Lethalis.clap`. Copy the
-shared library to that name. This repository does not install the copy.
-`tools/ci-linux.sh` builds the cdylib and checks that `clap_entry` is in it.
-Windows and macOS builds of the same library are not run here.
+On Linux that writes `target/debug/liblethalis_plugin.so` and copies it to
+`target/debug/Lethalis.clap`. The file name is `identity::FILE_CLAP`. The
+command checks that name and fails if the written file has another one.
+The copy is the whole cdylib, which registers the GUI extension, so the
+bundle includes the editor. The command refuses the copy unless it contains
+the editor's embedded-window message. `bundle` does not run Cargo itself. Linux has
+no bundle id; the file is the cdylib. macOS writes a `Lethalis.clap`
+directory whose `Info.plist` identifier is `identity::BUNDLE_ID_CLAP`
+(`com.nerpson.lethalis.clap`). Windows copies the dll to the same file
+name. This repository does not install the copy into a host scan folder.
+`tools/ci-linux.sh` builds the cdylib, runs `bundle`, and checks the copy.
 
 ## Tests
 

@@ -45,7 +45,7 @@ const EXPECTED: &[(&str, &[&str])] = &[
     ),
     ("lethalis-simd", &[]),
     ("lethalis-widgets", &[]),
-    ("xtask", &[]),
+    ("xtask", &["lethalis-plugin"]),
 ];
 
 pub(crate) fn check_workspace(root: &Path) -> Result<(), String> {
