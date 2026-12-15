@@ -8,6 +8,14 @@
 //! Knobs, meters and the modulation cables live here, including the motion
 //! tokens those widgets share. The crate knows how to draw and how to hit
 //! test. It does not own the patch and it does not talk to the host.
+//!
+//! [`draw_frame`] paints one iced frame on wgpu's software adapter and does
+//! not open a window, so a later widget test has a frame to sample. The
+//! renderer uses iced's system font. Inter is not bundled in this crate.
+
+mod frame;
+
+pub use frame::{Adapter, ClearColour, Frame, FrameError, FrameSize, draw_frame};
 
 /// Workspace package name.
 ///
