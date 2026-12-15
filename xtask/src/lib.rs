@@ -13,12 +13,17 @@
 
 mod bundle;
 mod graph;
+mod validate;
 mod wrap;
 
 use std::env;
 use std::path::PathBuf;
 
 pub use bundle::{install_clap, macos_info_plist, require_clap_file_name};
+pub use validate::{
+    pluginval_arguments, require_clap_validator_report, require_pluginval_report,
+    require_steinberg_validator_report, steinberg_validator_arguments, validator_pins,
+};
 pub use wrap::{project_workspace, projection, wrapper_pin};
 
 /// Run one xtask command.
@@ -48,6 +53,7 @@ pub fn run(args: impl Iterator<Item = String>) -> u8 {
         }
         Some("bundle") => bundle_command(&args[1..]),
         Some("wrap") => wrap_command(&args[1..]),
+        Some("validate") => validate_command(&args[1..]),
         Some(other) => {
             eprintln!("unknown command: {other}");
             print_help();
@@ -99,6 +105,24 @@ fn wrap_command(args: &[String]) -> u8 {
     }
 }
 
+fn validate_command(args: &[String]) -> u8 {
+    let release = match args {
+        [] => false,
+        [flag] if flag == "--release" => true,
+        _ => {
+            eprintln!("validate accepts only --release");
+            return 2;
+        }
+    };
+    match validate::validate_workspace(&workspace_root(), release) {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("validate failed: {error}");
+            1
+        }
+    }
+}
+
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
@@ -114,11 +138,13 @@ Commands:
   check-deps    Fail if a workspace crate depends on one the graph forbids
   bundle        Copy the built cdylib to Lethalis.clap
   wrap          Project that CLAP to Lethalis.vst3 and a standalone
+  validate      Run clap-validator 0.3.2 and pluginval 1.0.4
   help          Show this help
 
 `bundle` and `wrap` do not build the plugin. Build `lethalis-plugin`
 and run `bundle` first. `wrap` fetches clap-wrapper 0.18.0 and does not
-edit it. GitLab runs tools/ci-linux.sh, which includes those steps."
+edit it. `validate` uses those bundles and does not sign them. GitLab
+runs tools/ci-linux.sh, which includes those steps."
     );
 }
 
@@ -157,6 +183,12 @@ mod tests {
     #[test]
     fn wrap_rejects_extra_arguments() {
         let args = ["wrap".to_owned(), "--strict".to_owned()];
+        assert_eq!(run(args.into_iter()), 2);
+    }
+
+    #[test]
+    fn validate_rejects_extra_arguments() {
+        let args = ["validate".to_owned(), "--strict".to_owned()];
         assert_eq!(run(args.into_iter()), 2);
     }
 }

@@ -132,6 +132,18 @@ It then runs `cargo xtask wrap`, which writes `Lethalis.vst3` and the
 counts as a start. A missing display does not: the wrapper opens an X11
 window, so the CI job uses Xvfb.
 
+## Validators
+
+The same Linux job then runs the released checkers, and it does not sign
+the bundles. clap-validator 0.3.2 must report zero failures. Skipped
+preset-discovery tests are expected, because this plugin has no preset
+factory. pluginval 1.0.4 runs at strictness 10 and opens the editor whilst
+processing. Steinberg's validator is built from the VST3 SDK `wrap`
+already fetched and run on the `Lethalis.vst3` directory. pluginval
+1.0.4's `--vst3validator` flag is not used: on Linux that release passes
+the `.so` inside the bundle, and the validator rejects the file. The job
+does not download the SDK again.
+
 ## Tests
 
 ```sh
