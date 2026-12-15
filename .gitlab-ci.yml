@@ -71,6 +71,30 @@ check:
   script:
     - bash tools/ci-linux.sh
 
+# Windows x64 VST3, cross-compiled here. Separate from the Linux check so
+# that job stays the validator script. Native Windows and ARM64 are #28.
+windows-x64-vst3:
+  stage: check
+  timeout: 45m
+  script:
+    - bash tools/ci-windows-x64.sh
+  artifacts:
+    name: Lethalis-windows-x64
+    expire_in: 14 days
+    paths:
+      - dist/windows-x64/
+  cache:
+    - key: cargo-registry-v1
+      paths:
+        - .cargo-home/registry/index
+        - .cargo-home/registry/cache
+        - .cargo-home/git
+        - .cargo-home/advisory-dbs
+    - key: windows-x64-v1
+      paths:
+        - target
+        - .ci-tools
+
 # Blocking manual job on merge-request pipelines only. The pipeline ref is
 # refs/merge-requests/<id>/head, not protected develop or main, so the
 # Developer token in GITLAB_TOKEN can play it. A manual job on a protected

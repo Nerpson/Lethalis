@@ -144,6 +144,16 @@ already fetched and run on the `Lethalis.vst3` directory. pluginval
 the `.so` inside the bundle, and the validator rejects the file. The job
 does not download the SDK again.
 
+## Windows x64
+
+`tools/ci-windows-x64.sh` is a separate job. It cross-compiles the cdylib
+with cargo-xwin 0.25.0 (`clang-cl` from Clang 19, and the xwin SDK) and the same
+unmodified clap-wrapper tag, then writes `dist/windows-x64`. The module
+is checked on Linux: PE x64, `GetPluginFactory`, the processor id, and
+not the edit controller id. The folder is `x86_64-win` only. The
+standalone is not built for that target. The Linux validators do not
+run on that Windows bundle.
+
 ## Tests
 
 ```sh

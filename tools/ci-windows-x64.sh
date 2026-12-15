@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Cross-compile the Windows x64 VST3 on the Linux runner.
+# This job is separate from tools/ci-linux.sh. It does not run validators.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+export PATH="${ROOT}/.ci-tools/bin:${ROOT}/.ci-tools/cmake/bin:${PATH}"
+export XWIN_CACHE_DIR="${ROOT}/.ci-tools/xwin-base"
+export DEBIAN_FRONTEND=noninteractive
+
+section() {
+  printf '\n== %s ==\n' "$1"
+}
+
+clang_is_new_enough() {
+  local version
+  version="$(clang --version 2>/dev/null | head -1 || true)"
+  # The MSVC STL shipped with the current xwin CRT rejects Clang older than 19.
+  [[ "$version" =~ clang\ version\ (19|[2-9][0-9]) ]]
+}
+
+install_cmake() {
+  local version="3.28.6"
+  if [[ -x .ci-tools/cmake/bin/cmake ]] \
+    && .ci-tools/cmake/bin/cmake --version | grep -q "cmake version ${version}"; then
+    return 0
+  fi
+  if command -v cmake >/dev/null 2>&1 \
+    && cmake --version | head -1 | grep -Eq 'version 3\.(2[7-9]|[3-9][0-9])|version [4-9]'; then
+    return 0
+  fi
+  local archive
+  archive="$(mktemp)"
+  curl -fsSL --retry 3 -o "$archive" \
+    "https://github.com/Kitware/CMake/releases/download/v${version}/cmake-${version}-linux-x86_64.tar.gz"
+  mkdir -p .ci-tools
+  rm -rf .ci-tools/cmake ".ci-tools/cmake-${version}-linux-x86_64"
+  tar -xzf "$archive" -C .ci-tools
+  rm -f "$archive"
+  mv ".ci-tools/cmake-${version}-linux-x86_64" .ci-tools/cmake
+}
+
+install_llvm() {
+  if clang_is_new_enough && command -v lld-link >/dev/null && command -v llvm-lib >/dev/null \
+    && command -v llvm-rc >/dev/null; then
+    return 0
+  fi
+  if [[ "${CI:-}" == "true" ]]; then
+    local codename
+    codename="$(. /etc/os-release && printf '%s' "${VERSION_CODENAME}")"
+    curl -fsSL --retry 3 https://apt.llvm.org/llvm-snapshot.gpg.key \
+      -o /etc/apt/trusted.gpg.d/apt.llvm.org.asc
+    printf 'deb http://apt.llvm.org/%s/ llvm-toolchain-%s-19 main\n' \
+      "$codename" "$codename" > /etc/apt/sources.list.d/llvm-19.list
+    apt-get update -qq
+    apt-get install -y --no-install-recommends clang-19 lld-19 llvm-19
+  fi
+  if ! command -v clang-19 >/dev/null; then
+    echo "Clang 19 is required. The MSVC STL from xwin rejects older Clang." >&2
+    exit 1
+  fi
+  export PATH="${ROOT}/.ci-tools/bin:${PATH}"
+}
+
+install_cargo_xwin() {
+  local version="0.25.0"
+  if [[ -x .ci-tools/bin/cargo-xwin ]] \
+    && .ci-tools/bin/cargo-xwin --version | grep -q "cargo-xwin ${version}"; then
+    return 0
+  fi
+  local archive
+  archive="$(mktemp)"
+  curl -fsSL --retry 3 -o "$archive" \
+    "https://github.com/rust-cross/cargo-xwin/releases/download/v${version}/cargo-xwin-v${version}.x86_64-unknown-linux-musl.tar.gz"
+  mkdir -p .ci-tools/bin
+  tar -xzf "$archive" -C .ci-tools/bin
+  rm -f "$archive"
+  chmod +x .ci-tools/bin/cargo-xwin
+}
+
+link_clang_cl() {
+  mkdir -p .ci-tools/bin
+  local clang_bin lld_bin lib_bin rc_bin
+  clang_bin="$(command -v clang-19 || command -v clang)"
+  lld_bin="$(command -v lld-link-19 || command -v lld-link)"
+  lib_bin="$(command -v llvm-lib-19 || command -v llvm-lib)"
+  rc_bin="$(command -v llvm-rc-19 || command -v llvm-rc)"
+  ln -sfn "$clang_bin" .ci-tools/bin/clang
+  ln -sfn "${clang_bin}" .ci-tools/bin/clang-cl
+  ln -sfn "$lld_bin" .ci-tools/bin/lld-link
+  ln -sfn "$lib_bin" .ci-tools/bin/llvm-lib
+  ln -sfn "$rc_bin" .ci-tools/bin/llvm-rc
+}
+
+section "tools"
+if [[ "${CI:-}" == "true" ]]; then
+  apt-get update -qq
+  apt-get install -y --no-install-recommends ca-certificates curl xz-utils ninja-build pkg-config
+fi
+install_cmake
+install_llvm
+install_cargo_xwin
+link_clang_cl
+cmake --version | head -1
+clang-cl --version | head -1
+cargo-xwin --version
+
+section "rust target"
+rustup target add x86_64-pc-windows-msvc
+rustup component add llvm-tools
+
+section "windows cdylib"
+cargo xwin build --locked --release --target x86_64-pc-windows-msvc \
+  --package lethalis-plugin --lib \
+  --xwin-arch x86_64 \
+  --cross-compiler clang-cl \
+  --xwin-cache-dir "${XWIN_CACHE_DIR}"
+
+section "windows vst3"
+cargo run --locked --package xtask -- wrap-windows
+
+echo
+echo "Windows x64 artifact: dist/windows-x64"
