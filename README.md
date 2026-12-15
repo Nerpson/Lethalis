@@ -76,3 +76,11 @@ Contributions are welcome under the same licence. Commits need a
 (`git commit -s`) and a [Conventional Commit](https://www.conventionalcommits.org/)
 message. The flow and the checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
 Architecture decisions go in [docs/adr/](docs/adr/template.md).
+
+## Documentation
+
+- [Contributing](CONTRIBUTING.md)
+- [Architecture decisions](docs/adr/template.md)
+- [Repository settings](docs/dev/repository-settings.md)
+- [GitHub mirror](docs/dev/github-mirror.md)
+- [Phase 1 host matrix](docs/qa/host-matrix.md)
