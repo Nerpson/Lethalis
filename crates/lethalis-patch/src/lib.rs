@@ -9,10 +9,19 @@
 //! editor and the engine share this crate and nothing deeper: the editor
 //! never sees engine internals, and the engine never sees widgets.
 //!
+//! Schema v0 ([`Patch`]) is the skeleton. It holds one gain in a versioned
+//! JSON blob. Reading and writing that blob allocates and stays off the
+//! audio thread. The format is documented on [`schema`].
+//!
 //! `unsafe` is forbidden. A patch is data, and a patch parser must not use
 //! `unsafe` to be fast.
 
 #![forbid(unsafe_code)]
+
+pub mod schema;
+
+#[doc(inline)]
+pub use schema::{Patch, SCHEMA_VERSION, SchemaError};
 
 /// Workspace package name.
 ///
