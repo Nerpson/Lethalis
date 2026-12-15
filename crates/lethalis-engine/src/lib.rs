@@ -12,7 +12,9 @@
 //!
 //! The walking skeleton's callback is [`SineRenderer::process`]. It mixes
 //! the eight scalar sines from the host's notes and gain, and publishes how
-//! many envelopes have not finished.
+//! many envelopes have not finished. [`SineRenderer::save`] hands the host
+//! schema v0 bytes for that gain base, and [`SineRenderer::load`] parses
+//! them off the audio thread.
 //!
 //! # Real-time safety
 //!

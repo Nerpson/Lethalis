@@ -46,6 +46,45 @@ fn process_passes_the_allocation_guard() {
 
 #[cfg(debug_assertions)]
 #[test]
+fn process_does_not_parse_the_state_blob() {
+    use crate::SineRenderer;
+    use lethalis_host::{Gain, Host, HostDouble, NoteNumber, NoteOn, SampleOffset, Velocity};
+
+    let (mut renderer, _voices) = SineRenderer::new();
+    let mut host = HostDouble::new();
+    host.set_gain(Gain::UNITY);
+    // A schema v0 blob for silence. `process` must not apply it.
+    host.set_state(br#"{"schema":0,"gain":0.0}"#);
+    host.note_on(NoteOn::new(
+        SampleOffset::new(0),
+        NoteNumber::new(69).expect("A4"),
+        Velocity::MAX,
+    ));
+    let mut output = [0.0_f32; 256];
+    reset_violation_count();
+    let before = violation_count();
+    assert_no_alloc(|| renderer.process(&mut host, 48_000.0, &mut output));
+    assert_eq!(
+        violation_count(),
+        before,
+        "process parsed the state blob or otherwise allocated"
+    );
+    assert_eq!(renderer.gain_base(), Gain::UNITY);
+    assert!(
+        output.iter().any(|sample| sample.abs() > 0.1),
+        "process applied the silence stored in the state blob"
+    );
+
+    // Parsing happens here, outside the callback.
+    renderer
+        .load(&mut host, br#"{"schema":0,"gain":0.0}"#)
+        .expect("schema v0");
+    assert_eq!(host.gain(), Gain::SILENT);
+    assert_eq!(renderer.gain_base(), Gain::SILENT);
+}
+
+#[cfg(debug_assertions)]
+#[test]
 fn box_inside_the_guard_increments_the_violation_count() {
     reset_violation_count();
     let before = violation_count();
