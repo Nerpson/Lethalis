@@ -87,6 +87,19 @@ replaced with another hash.
 VST3 gives the processor and the edit controller separate classes, so they
 get separate ids even when one binary implements both.
 
+clap-wrapper 0.18.0 does not register those two classes. `ClapAsVst3`
+derives from `Steinberg::Vst::SingleComponentEffect`, and the factory
+registers one class per CLAP plugin, category `kVstAudioEffectClass`, with
+one `TUID`. The build sets that id with `CLAP_VST3_TUID_STRING`. When that
+string is absent, the id is `componentId` from the factory extension
+`clap.plugin-factory-info-as-vst3`. The class Lethalis announces is the
+processor id `036502a5-756f-593c-bbbd-73556a1f4a88`. The edit controller id
+`89b1984d-121d-5df7-b935-ba433439f14e` stays reserved in `identity.rs` and
+is not registered. On the VST3 SDK the wrapper fetches (`v3.8.0_build_66`),
+`SingleComponentEffect::getControllerClassId` returns `kNotImplemented` and
+writes no second id. Neither stored value changes. Checked against
+clap-wrapper tag `v0.18.0`.
+
 The in-memory `TUID` is the UUID in Windows GUID byte order: the first three
 fields little-endian, the last eight bytes unchanged. Stored next to the
 canonical UUID in `crates/lethalis-plugin/src/identity.rs`.
@@ -95,6 +108,9 @@ canonical UUID in `crates/lethalis-plugin/src/identity.rs`.
 
 - Good, because a host list shows Lethalis by Nerpson, not a second Lethal.
 - Good, because the bytes are in the repo and a test recomputes them.
+- Good, because the host is given one class id, the processor id, which is
+  the one id clap-wrapper 0.18.0 can announce. The edit controller id stays
+  reserved beside it.
 - Bad, because a trademark search could still reject the name. That has to
   happen before the first public build. After that build, these ids do not
   change. A rejection before then is a new ADR that supersedes this one.
@@ -166,3 +182,8 @@ Accepted on 2026-12-01 with the repository scaffold, issue
 The ids are final for implementation from this commit. They may be
 superseded only by a later ADR, and only before the first public build.
 After that build they stay.
+
+On 2026-12-15 the VST3 section notes that clap-wrapper 0.18.0 announces
+only the processor id. Issue
+[#25](https://gitlab.com/Nerpson/lethalis/-/issues/25). The ids are
+unchanged.
