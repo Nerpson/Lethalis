@@ -7,8 +7,8 @@
 //!
 //! Written before the shell. The host reads `com.nerpson.lethalis` and the
 //! features `instrument`, `synthesizer`, and `stereo` from the loaded
-//! plugin, then `process` fills the buffer with silence. Under
-//! `assert_no_alloc` the violation count stays 0.
+//! plugin. An idle block, with no note, stays silent. A note is the sine
+//! test. Under `assert_no_alloc` the violation count stays 0.
 
 use std::ffi::CStr;
 
@@ -16,7 +16,6 @@ use clack_extensions::audio_ports::{AudioPortInfoBuffer, AudioPortType, PluginAu
 use clack_extensions::note_ports::{
     NoteDialect, NoteDialects, NotePortInfoBuffer, PluginNotePorts,
 };
-use clack_host::events::event_types::NoteOnEvent;
 use clack_host::events::io::{EventBuffer, InputEvents, OutputEvents};
 use clack_host::prelude::*;
 use clack_host::process::audio_buffers::{
@@ -75,17 +74,6 @@ fn process_returns_silence_and_does_not_allocate() {
     let id = c"com.nerpson.lethalis";
     let mut instance =
         PluginInstance::<()>::new(|()| (), |()| (), &entry, id, &host).expect("instantiate");
-    let mut events = EventBuffer::with_capacity(1);
-    events.push(&NoteOnEvent::new(
-        0,
-        Pckn::new(0_u16, 0_u16, 69_u16, 1_u32),
-        1.0,
-    ));
-    let with_note = render(&mut instance, &events);
-    assert!(
-        with_note.iter().all(|sample| *sample == 0.0),
-        "a note must not leave the silent shell"
-    );
     let quiet = render(&mut instance, &EventBuffer::new());
     assert!(
         quiet.iter().all(|sample| *sample == 0.0),

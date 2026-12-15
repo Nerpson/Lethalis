@@ -877,6 +877,8 @@ dependencies = [
  "lethalis-assets",
  "lethalis-engine",
  "lethalis-gui",
+ "lethalis-host",
+ "lethalis-patch",
  "uuid",
 ]
 

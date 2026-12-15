@@ -13,12 +13,12 @@ Lethalis is a software synthesizer by [Nerpson](https://gitlab.com/Nerpson):
 CLAP, VST3, Audio Unit and a standalone app, written in Rust. Unlimited
 modules, modulation drawn as cables.
 
-This tree builds, tests and lints. The CLAP loads in-process and stays
-silent: a note does not make a sound yet, and there is no editor.
-[`lethalis-dsp`](crates/lethalis-dsp) renders eight scalar sine voices.
+This tree builds, tests and lints. The CLAP loads in-process, plays the
+eight-voice sine, and saves the gain as schema v0. There is no editor yet.
+[`lethalis-dsp`](crates/lethalis-dsp) renders the voices.
 [`lethalis-engine`](crates/lethalis-engine) mixes them from the host's notes
-and gain without allocating. The CLAP does not call that mix yet. VST3,
-Audio Unit and the standalone app are not built.
+and gain without allocating. VST3, Audio Unit and the standalone app are
+not built.
 
 Copyright (C) 2026 Nicolas Jullien and the Lethalis contributors.
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
@@ -39,7 +39,7 @@ Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE)
 | `xtask` | `cargo xtask check-deps` and, later, bundle and package tasks. |
 
 Edges that exist today: dsp → simd; engine → dsp, patch, host; assets →
-patch; gui → widgets, patch, host; plugin → engine, gui, assets. Nothing
+patch; gui → widgets, patch, host; plugin → engine, host, gui, assets. Nothing
 else in the workspace depends on `lethalis-plugin`. `cargo xtask check-deps`
 fails the build if a crate grows an edge that is not in that list.
 

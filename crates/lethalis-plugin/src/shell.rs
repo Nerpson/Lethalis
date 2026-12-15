@@ -8,19 +8,22 @@
 //! One instrument, exported as a cdylib through the `clap_entry` symbol.
 //! The id and the feature list are [`identity::CLAP_ID`] and
 //! [`identity::CLAP_FEATURES`]. This module does not keep a second copy.
-//! The audio callback writes silence and tells the host it may sleep.
-//! A note is accepted and does not make sound. The sine engine is not
-//! called from here.
+//! The audio callback is the host for the sine engine. Notes and the gain
+//! reach [`lethalis_engine::SineRenderer`]. A note sounds. Sample-accurate
+//! gain is stored back onto the host base and the engine atomic when the
+//! block ends, because `process` does not do that itself. State bytes are
+//! schema v0 and are parsed on the main thread.
 //!
 //! VST3, Audio Unit and the standalone app are a later projection of this
 //! same CLAP. They are not built here.
 //!
 //! # Real-time safety
 //!
-//! [`SilentAudio::process`] does not allocate or lock. It writes `0.0`
-//! into output buffers the host already provided, and it does not read
-//! the event list. Building the descriptor allocates the feature strings.
-//! That runs on the main thread, when the entry is loaded.
+//! [`crate::audio::Processor::process`] does not allocate or lock. The
+//! event queues and the interleaved buffer are reserved when the plugin
+//! activates. Building the descriptor allocates the feature strings, on
+//! the main thread, when the entry is loaded. `save` and `load` allocate
+//! and run on the main thread.
 //!
 //! [`identity::CLAP_ID`]: crate::identity::CLAP_ID
 //! [`identity::CLAP_FEATURES`]: crate::identity::CLAP_FEATURES
@@ -35,10 +38,13 @@ use clack_extensions::note_ports::{
     NoteDialect, NoteDialects, NotePortInfo, NotePortInfoWriter, PluginNotePorts,
     PluginNotePortsImpl,
 };
+use clack_extensions::params::PluginParams;
+use clack_extensions::state::PluginState;
 use clack_plugin::prelude::*;
-use clack_plugin::process::audio::OutputChannels;
 
+use crate::audio::Processor;
 use crate::identity;
+use crate::shared::ShellShared;
 
 /// The CLAP instrument.
 ///
@@ -73,14 +79,16 @@ use crate::identity;
 pub struct LethalisPlugin;
 
 impl Plugin for LethalisPlugin {
-    type AudioProcessor<'a> = SilentAudio;
-    type Shared<'a> = ();
-    type MainThread<'a> = MainThread;
+    type AudioProcessor<'a> = Processor<'a>;
+    type Shared<'a> = ShellShared;
+    type MainThread<'a> = MainThread<'a>;
 
-    fn declare_extensions(builder: &mut PluginExtensions<Self>, _shared: Option<&()>) {
+    fn declare_extensions(builder: &mut PluginExtensions<Self>, _shared: Option<&ShellShared>) {
         builder
             .register::<PluginAudioPorts>()
-            .register::<PluginNotePorts>();
+            .register::<PluginNotePorts>()
+            .register::<PluginParams>()
+            .register::<PluginState>();
     }
 }
 
@@ -95,26 +103,35 @@ impl DefaultPluginFactory for LethalisPlugin {
             .with_features(features.iter().map(CString::as_c_str))
     }
 
-    fn new_shared(_host: HostSharedHandle<'_>) -> Result<(), PluginError> {
-        Ok(())
+    fn new_shared(_host: HostSharedHandle<'_>) -> Result<ShellShared, PluginError> {
+        Ok(ShellShared::new())
     }
 
     fn new_main_thread<'a>(
         _host: HostMainThreadHandle<'a>,
-        _shared: &'a (),
-    ) -> Result<MainThread, PluginError> {
-        Ok(MainThread)
+        shared: &'a ShellShared,
+    ) -> Result<MainThread<'a>, PluginError> {
+        Ok(MainThread { shared })
     }
 }
 
 /// Main-thread half of the shell.
 ///
-/// It reports one stereo output and one note input. It holds no audio state.
-pub struct MainThread;
+/// It reports the ports, the gain parameter, and schema v0 state. The sine
+/// runs on [`Processor`].
+pub struct MainThread<'a> {
+    shared: &'a ShellShared,
+}
 
-impl PluginMainThread<'_, ()> for MainThread {}
+impl MainThread<'_> {
+    pub(crate) fn shared(&self) -> &ShellShared {
+        self.shared
+    }
+}
 
-impl PluginAudioPortsImpl for MainThread {
+impl<'a> PluginMainThread<'a, ShellShared> for MainThread<'a> {}
+
+impl PluginAudioPortsImpl for MainThread<'_> {
     fn count(&self, is_input: bool) -> u32 {
         // One main output. There is no audio input.
         u32::from(!is_input)
@@ -135,7 +152,7 @@ impl PluginAudioPortsImpl for MainThread {
     }
 }
 
-impl PluginNotePortsImpl for MainThread {
+impl PluginNotePortsImpl for MainThread<'_> {
     fn count(&self, is_input: bool) -> u32 {
         // One note input. The shell does not emit notes.
         u32::from(is_input)
@@ -151,71 +168,6 @@ impl PluginNotePortsImpl for MainThread {
             preferred_dialect: Some(NoteDialect::Clap),
             supported_dialects: NoteDialects::CLAP,
         });
-    }
-}
-
-/// Audio-thread half of the shell.
-///
-/// It has no voices and no parameters. Every block is silence.
-pub struct SilentAudio;
-
-impl<'a> PluginAudioProcessor<'a, (), MainThread> for SilentAudio {
-    fn activate(
-        _host: HostAudioProcessorHandle<'a>,
-        _main: &MainThread,
-        _shared: &'a (),
-        _audio: PluginAudioConfiguration,
-    ) -> Result<Self, PluginError> {
-        Ok(Self)
-    }
-
-    fn process(
-        &mut self,
-        _process: Process<'_>,
-        mut audio: Audio<'_>,
-        _events: Events<'_>,
-    ) -> Result<ProcessStatus, PluginError> {
-        write_silence(&mut audio)?;
-        // Nothing is sounding and there is no tail, so the host may sleep
-        // the plugin until the next event. The buffer for this block is
-        // still silence.
-        Ok(ProcessStatus::Sleep)
-    }
-}
-
-/// Writes `0.0` into every output channel the host provided.
-///
-/// # Real-time safety
-///
-/// Does not allocate or lock. An invalid buffer becomes a
-/// [`PluginError::Message`], which does not allocate either.
-fn write_silence(audio: &mut Audio<'_>) -> Result<(), PluginError> {
-    let count = audio.output_port_count();
-    for index in 0..count {
-        let Some(mut port) = audio.output_port(index) else {
-            continue;
-        };
-        match port
-            .channels()
-            .map_err(|_| PluginError::Message("the host passed an invalid audio buffer"))?
-        {
-            SampleType::F32(mut channels) => fill_silence(&mut channels, 0.0),
-            SampleType::F64(mut channels) => fill_silence(&mut channels, 0.0),
-            SampleType::Both(mut narrow, mut wide) => {
-                fill_silence(&mut narrow, 0.0);
-                fill_silence(&mut wide, 0.0);
-            }
-        }
-    }
-    Ok(())
-}
-
-fn fill_silence<S: Copy>(channels: &mut OutputChannels<'_, S>, silence: S) {
-    let count = channels.channel_count();
-    for index in 0..count {
-        if let Some(buffer) = channels.channel_mut(index) {
-            buffer.fill(silence);
-        }
     }
 }
 
