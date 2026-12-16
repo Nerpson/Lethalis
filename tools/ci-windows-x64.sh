@@ -145,12 +145,23 @@ prove_windows_vst3_factory() {
   copy_wine_builtin vcruntime140.dll
   copy_wine_builtin vcruntime140_1.dll
 
+  load_log="${ROOT}/.ci-tools/vst3-load.log"
+  rm -f "$load_log"
+  export LETHALIS_VST3_LOAD_LOG="$(to_wine_path "$load_log")"
+  # DLL load traces stay on stderr, so a missing import shows up in the job log.
+  export WINEDEBUG=+loaddll
+
   run_probe() {
     set +e
     output="$(xvfb-run -a "$wine" "$probe" "$(to_wine_path "$module")")"
     status=$?
     set -e
     printf '%s\n' "$output"
+    if [[ -f "$load_log" ]]; then
+      echo "---- vst3 load log ----"
+      cat "$load_log"
+      echo "----"
+    fi
   }
 
   # The CLAP at the artifact root stays. Only the file beside the module

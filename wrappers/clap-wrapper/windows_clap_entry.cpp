@@ -109,17 +109,49 @@ static char *wide_to_utf8(const wchar_t *wide) {
     return utf8;
 }
 
+static void note(const char *text) {
+    OutputDebugStringA(text);
+    char path[1024];
+    DWORD length = GetEnvironmentVariableA("LETHALIS_VST3_LOAD_LOG", path, sizeof path);
+    if (length == 0 || length >= sizeof path) {
+        return;
+    }
+    HANDLE file = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    DWORD written = 0;
+    WriteFile(file, text, static_cast<DWORD>(lstrlenA(text)), &written, nullptr);
+    CloseHandle(file);
+}
+
 static bool ensure_loaded() {
     if (g_real != nullptr) {
         return true;
     }
     wchar_t *wide = sibling_clap_path();
     if (wide == nullptr) {
+        note("Lethalis VST3 could not name the CLAP beside the module\n");
         return false;
     }
+    // Altered search finds dependencies beside the CLAP. Some loaders reject
+    // that flag, and then the normal search still finds a system CRT.
     HMODULE loaded = LoadLibraryExW(wide, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (loaded == nullptr) {
-        OutputDebugStringA("Lethalis VST3 could not load the CLAP beside the module\n");
+        loaded = LoadLibraryW(wide);
+    }
+    if (loaded == nullptr) {
+        char message[128];
+        wsprintfA(message, "Lethalis VST3 could not load the CLAP beside the module (%lu)\n",
+                  GetLastError());
+        note(message);
+        char *utf8 = wide_to_utf8(wide);
+        if (utf8 != nullptr) {
+            note(utf8);
+            note("\n");
+            heap_free(utf8);
+        }
         heap_free(wide);
         return false;
     }
@@ -147,7 +179,11 @@ static bool CLAP_ABI init_entry(const char * /*wrapper_path*/) {
     if (!ensure_loaded()) {
         return false;
     }
-    return g_real->init(g_utf8);
+    if (!g_real->init(g_utf8)) {
+        note("Lethalis VST3 CLAP init returned false\n");
+        return false;
+    }
+    return true;
 }
 
 static void CLAP_ABI deinit_entry() {
