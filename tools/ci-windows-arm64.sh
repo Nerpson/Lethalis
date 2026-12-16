@@ -12,29 +12,23 @@
 # Sourcing this file only defines windows_machine_arch. The check runs
 # when the file is executed.
 
-# OS architecture token: ARM64 or something else.
+# Machine token: ARM64 or something else.
 #
-# Git Bash on the windows-11-arm runner is an x64 process, so
-# PROCESSOR_ARCHITECTURE is AMD64 there. PowerShell's OSArchitecture
-# reports the machine. Tests pass LETHALIS_OS_ARCH and
-# LETHALIS_PROCESS_ARCH and do not call PowerShell.
+# Git Bash on windows-11-arm is an x64 process, so PROCESSOR_ARCHITECTURE
+# is AMD64. An x64 PowerShell on that machine also reports its own
+# architecture, not the OS. GitHub Actions sets RUNNER_ARCH from the
+# runner process, which is ARM64 on windows-11-arm. Tests pass
+# LETHALIS_RUNNER_ARCH and LETHALIS_PROCESS_ARCH.
 windows_machine_arch() {
-  local os process
-  if [[ -n "${LETHALIS_OS_ARCH+x}" || -n "${LETHALIS_PROCESS_ARCH+x}" ]]; then
-    os="${LETHALIS_OS_ARCH:-}"
+  local reported process
+  if [[ -n "${LETHALIS_RUNNER_ARCH+x}" || -n "${LETHALIS_PROCESS_ARCH+x}" ]]; then
+    reported="${LETHALIS_RUNNER_ARCH:-}"
     process="${LETHALIS_PROCESS_ARCH:-}"
   else
-    os=""
+    reported="${RUNNER_ARCH:-}"
     process="${PROCESSOR_ARCHITECTURE:-}"
-    if command -v powershell.exe >/dev/null 2>&1; then
-      # Close stdin. PowerShell waits forever when both stdin and stdout
-      # are pipes, which is how Git Bash runs this command.
-      os=$(powershell.exe -NoProfile -NonInteractive -Command \
-        'Write-Output ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' \
-        </dev/null | tr -d '\r')
-    fi
   fi
-  case "$os" in
+  case "$reported" in
     Arm64|ARM64) echo ARM64 ;;
     X64|AMD64|x64|X86|x86) echo AMD64 ;;
     "")
@@ -43,7 +37,7 @@ windows_machine_arch() {
         *) echo "${process:-unknown}" ;;
       esac
       ;;
-    *) echo "$os" ;;
+    *) echo "$reported" ;;
   esac
 }
 
@@ -65,7 +59,7 @@ run_windows_arm64_check() {
 
   arch=$(windows_machine_arch)
   if [[ "$arch" != "ARM64" ]]; then
-    echo "this load check needs Windows on ARM64 (OS architecture=${arch}, process=${PROCESSOR_ARCHITECTURE:-unset})" >&2
+    echo "this load check needs Windows on ARM64 (detected=${arch}, RUNNER_ARCH=${RUNNER_ARCH:-unset}, process=${PROCESSOR_ARCHITECTURE:-unset})" >&2
     exit 1
   fi
 

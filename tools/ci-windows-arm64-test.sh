@@ -22,18 +22,20 @@ fail() {
 expect() {
   local name="$1"
   local want="$2"
-  local os="$3"
+  local runner="$3"
   local process="$4"
   local got
-  got=$(LETHALIS_OS_ARCH="$os" LETHALIS_PROCESS_ARCH="$process" windows_machine_arch)
+  got=$(LETHALIS_RUNNER_ARCH="$runner" LETHALIS_PROCESS_ARCH="$process" windows_machine_arch)
   if [[ "$got" != "$want" ]]; then
     fail "${name}: got '${got}', want '${want}'"
   fi
 }
 
-expect "git bash on windows-11-arm" ARM64 Arm64 AMD64
+# Git Bash is x64, so PROCESSOR_ARCHITECTURE is AMD64. The Actions runner
+# still publishes RUNNER_ARCH=ARM64.
+expect "git bash on windows-11-arm" ARM64 ARM64 AMD64
 expect "native arm64 shell" ARM64 "" ARM64
-expect "windows x64" AMD64 X64 AMD64
-expect "no os query on x64" AMD64 "" AMD64
+expect "windows x64 runner" AMD64 X64 AMD64
+expect "no runner arch on x64" AMD64 "" AMD64
 
 echo "windows arch detection ok"
