@@ -158,7 +158,9 @@ impl<'a> SineAudio<'a> {
     fn handle(&mut self, event: &UnknownEvent) {
         match event.as_core_event() {
             Some(CoreEventSpace::ParamValue(event)) if event.param_id() == Some(GAIN_ID) => {
-                self.shared.gain.store((event.value() as f32).clamp(0.0, 1.0));
+                self.shared
+                    .gain
+                    .store((event.value() as f32).clamp(0.0, 1.0));
             }
             Some(CoreEventSpace::NoteOn(event)) => {
                 if let Some(key) = midi_key(event.key()) {
@@ -258,7 +260,11 @@ impl<'a> PluginAudioProcessor<'a, SineShared<'a>, SineMain<'a>> for SineAudio<'a
 
 impl PluginAudioPortsImpl for SineMain<'_> {
     fn count(&self, is_input: bool) -> u32 {
-        if is_input { 0 } else { 1 }
+        if is_input {
+            0
+        } else {
+            1
+        }
     }
 
     fn get(&self, index: u32, is_input: bool, writer: &mut AudioPortInfoWriter) {
@@ -277,7 +283,11 @@ impl PluginAudioPortsImpl for SineMain<'_> {
 
 impl PluginNotePortsImpl for SineMain<'_> {
     fn count(&self, is_input: bool) -> u32 {
-        if is_input { 1 } else { 0 }
+        if is_input {
+            1
+        } else {
+            0
+        }
     }
 
     fn get(&self, index: u32, is_input: bool, writer: &mut NotePortInfoWriter) {
@@ -342,7 +352,9 @@ impl PluginMainThreadParams for SineMain<'_> {
         for event in input {
             if let Some(CoreEventSpace::ParamValue(event)) = event.as_core_event() {
                 if event.param_id() == Some(GAIN_ID) {
-                    self.shared.gain.store((event.value() as f32).clamp(0.0, 1.0));
+                    self.shared
+                        .gain
+                        .store((event.value() as f32).clamp(0.0, 1.0));
                 }
             }
         }
@@ -408,14 +420,28 @@ fn midi_key(key: clack_plugin::events::Match<u16>) -> Option<u8> {
     u8::try_from(value).ok().filter(|key| *key < 128)
 }
 
+/// Window system this spike can parent. Linux is X11. Other hosts have no
+/// editor here, so they advertise none instead of an API they cannot open.
+fn host_gui_api() -> Option<GuiApiType<'static>> {
+    #[cfg(target_os = "linux")]
+    {
+        return Some(GuiApiType::X11);
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
 impl PluginGuiImpl for SineMain<'_> {
     fn is_api_supported(&self, configuration: GuiConfiguration) -> bool {
-        !configuration.is_floating && configuration.api_type == GuiApiType::X11
+        host_gui_api()
+            .is_some_and(|api| !configuration.is_floating && configuration.api_type == api)
     }
 
     fn get_preferred_api(&self) -> Option<GuiConfiguration<'_>> {
-        Some(GuiConfiguration {
-            api_type: GuiApiType::X11,
+        host_gui_api().map(|api_type| GuiConfiguration {
+            api_type,
             is_floating: false,
         })
     }
@@ -456,10 +482,18 @@ impl PluginGuiImpl for SineMain<'_> {
     }
 
     fn set_parent(&self, window: clack_extensions::gui::Window) -> Result<(), PluginError> {
-        let parent = window
-            .as_x11_handle()
-            .ok_or(PluginError::Message("parent is not X11"))?;
-        self.gui.open(parent)
+        #[cfg(target_os = "linux")]
+        {
+            let parent = window
+                .as_x11_handle()
+                .ok_or(PluginError::Message("parent is not X11"))?;
+            return self.gui.open(parent);
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = window;
+            Err(PluginError::Message("no editor on this host"))
+        }
     }
 
     fn set_transient(&self, _window: clack_extensions::gui::Window) -> Result<(), PluginError> {
@@ -498,6 +532,17 @@ clack_export_entry!(SinglePluginEntry<SinePlugin>);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn host_gui_api_is_x11_only_on_linux() {
+        let api = host_gui_api();
+        if cfg!(target_os = "linux") {
+            assert_eq!(api, Some(GuiApiType::X11));
+        } else {
+            assert_eq!(api, None);
+        }
+    }
+
     use clack_extensions::params::{HostParams, ParamClearFlags, ParamInfoBuffer, PluginParams};
     use clack_extensions::state::PluginState;
     use clack_host::prelude::*;
@@ -541,9 +586,7 @@ mod tests {
         let handle = instance.plugin_handle();
         let params = handle.get_extension::<PluginParams>().expect("params");
         let mut buffer = ParamInfoBuffer::new();
-        let info = params
-            .get_info(&handle, 0, &mut buffer)
-            .expect("param 0");
+        let info = params.get_info(&handle, 0, &mut buffer).expect("param 0");
         String::from_utf8_lossy(info.name)
             .trim_end_matches('\0')
             .to_string()
@@ -593,8 +636,13 @@ mod tests {
             c"/tmp/lethalis-spike-clack.clap",
         )
         .expect("entry");
-        let host = HostInfo::new("Lethalis spike", "Nerpson", "https://gitlab.com/Nerpson/lethalis", "0.0.0")
-            .unwrap();
+        let host = HostInfo::new(
+            "Lethalis spike",
+            "Nerpson",
+            "https://gitlab.com/Nerpson/lethalis",
+            "0.0.0",
+        )
+        .unwrap();
         let mut instance = PluginInstance::<()>::new(
             |_| (),
             |_| (),
@@ -617,6 +665,8 @@ mod tests {
         state.load(&mut handle, &mut blob.as_slice()).expect("load");
         let mut again = Vec::new();
         state.save(&mut handle, &mut again).expect("save again");
-        assert!(again.windows(new_label.len()).any(|window| window == new_label));
+        assert!(again
+            .windows(new_label.len())
+            .any(|window| window == new_label));
     }
 }

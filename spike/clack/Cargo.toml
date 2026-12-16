@@ -20,6 +20,10 @@ clack-extensions = { version = "0.2.0", features = [
     "state",
 ] }
 clack-plugin = "0.2.0"
+
+# The empty editor is an X11 child. Windows and macOS have no X11 in this
+# spike, and the x11 crate's build script requires pkg-config.
+[target.'cfg(target_os = "linux")'.dependencies]
 x11 = { version = "2.21.0", features = ["xlib"] }
 
 [dev-dependencies]
