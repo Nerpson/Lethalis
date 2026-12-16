@@ -21,6 +21,11 @@ on:
         description: Git ref of the iced GUI spike
         default: spike/gui-cables
         type: string
+  # The mirror cannot click "Run workflow". A push of the ADR branch starts
+  # the clack shell on the three runners. This trigger is not for develop.
+  push:
+    branches:
+      - feature/2-adr-0002-plugin-framework
 
 permissions:
   contents: read
@@ -39,7 +44,7 @@ jobs:
           path: ci
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.plugin_ref }}
+          ref: ${{ github.event.inputs.plugin_ref || 'spike/plugin-framework' }}
           path: plugin
       - name: Build, probe, and wrap
         shell: bash
@@ -47,6 +52,7 @@ jobs:
 
   gui-screenshot:
     name: gui ${{ matrix.runner }}
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -58,7 +64,7 @@ jobs:
           path: ci
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.gui_ref }}
+          ref: ${{ github.event.inputs.gui_ref || 'spike/gui-cables' }}
           path: gui
       - name: Open the editor and capture the screen
         shell: bash
