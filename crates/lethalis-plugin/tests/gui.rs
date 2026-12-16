@@ -89,6 +89,19 @@ fn the_product_present_mode_is_auto_no_vsync() {
 }
 
 #[test]
+fn an_idle_editor_does_not_present_on_the_host_thread() {
+    use std::time::Duration;
+
+    // 60 Hz is one frame. A poll that fast makes iced_baseview present on
+    // the host UI thread. FL Studio then stops painting its workspace.
+    assert!(
+        lethalis_plugin::gui::POLL_INTERVAL >= Duration::from_millis(250),
+        "poll interval {:?} still wakes the host at frame rate",
+        lethalis_plugin::gui::POLL_INTERVAL
+    );
+}
+
+#[test]
 fn the_gui_extension_parents_an_embedded_editor() {
     let entry = PluginEntry::load_from_clack::<SinglePluginEntry<LethalisPlugin>>(c"Lethalis.clap")
         .expect("entry");
