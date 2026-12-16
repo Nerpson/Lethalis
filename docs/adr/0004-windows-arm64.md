@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-01
 decision-makers: Nicolas Jullien
 ---
@@ -16,7 +16,7 @@ A Windows on ARM PC runs three kinds of host, and a DLL built for one kind does 
 
 Arm64X is one PE that contains a native ARM64 image and an Arm64EC image. Microsoft recommends it for plugins because one file then loads in all three kinds of host. CLAP has no architecture folders: `Common Files\CLAP\Lethalis.clap` is one path, so Arm64X is the only way for that single file to be native in every host on one ARM PC. VST3 does have folders. Steinberg's Windows bundle layout is `Contents\x86_64-win`, `Contents\arm64-win`, `Contents\arm64ec-win` and `Contents\arm64x-win`.
 
-Issue `#3` asks which of those images Lethalis ships for CLAP, for the VST3 bundle clap-wrapper produces, and for the standalone, and whether the `fearless_simd` `arm64ec` cfg fix from [ADR-0007](0007-simd.md) is part of that package. The GitHub mirror from [ADR-0009](0009-ci-topology.md) is not live, so nothing here has been loaded on Windows.
+Issue `#3` asks which of those images Lethalis ships for CLAP, for the VST3 bundle clap-wrapper produces, and for the standalone, and whether the `fearless_simd` `arm64ec` cfg fix from [ADR-0007](0007-simd.md) is part of that package. The accepting load is [non-linux run 8](https://github.com/Nerpson/Lethalis/actions/runs/49828143215) on 2026-12-16.
 
 ## Decision Drivers
 
@@ -37,7 +37,7 @@ Issue `#3` asks which of those images Lethalis ships for CLAP, for the VST3 bund
 
 Chosen option: "Native ARM64 and x64 only". Nicolas confirmed it on 2026-12-01: ARM64EC is not part of this package. It is kept aside until a published `fearless_simd` release compiles NEON for `target_arch = "arm64ec"`. No override is taken. `fearless_simd` 1.3.0 (published 2026-11-24) does not. The default branch has no `arm64ec` mention either (GitHub code search on `linebender/fearless_simd`, 2026-12-01). We do not patch that crate, pin a git revision, or send it a change. We wait for a release. The x64 VST3 already has the SSE and AVX backends, and an Arm64EC host is allowed to load it.
 
-The choice stays **proposed** until the `windows-11-arm` job has load-checked the native ARM64 DLL. That job cannot run while the GitHub mirror is dark.
+Accepted on 2026-12-16. [non-linux run 8](https://github.com/Nerpson/Lethalis/actions/runs/49828143215) load-checked the native ARM64 DLL on `windows-11-arm`. `windows-x64` and `macos` were green on the same run.
 
 What ships:
 
@@ -73,7 +73,7 @@ ARM64EC stays deferred. `arm64ec-win` comes back only when a crates.io release o
 * Build `tools/windows-arm64` for `aarch64-pc-windows-msvc` and `LoadLibraryW` it from the native ARM64 process. The loader checks COFF machine `0xAA64`.
 * The script does not build `arm64ec-pc-windows-msvc`. That target comes back with `arm64ec-win`.
 
-Off Windows the script exits 0 without building. GitLab's Linux job does not run it. This ADR is accepted only after that job has gone green on the mirror. An Arm64X link is not part of the job.
+Off Windows the script exits 0 without building. GitLab's Linux job does not run it. The accepting run is [non-linux run 8](https://github.com/Nerpson/Lethalis/actions/runs/49828143215): the `windows-arm64` job's load-check step succeeded on 2026-12-16. An Arm64X link is not part of the job.
 
 What was checked from Linux on 2026-12-01, and what was not:
 
