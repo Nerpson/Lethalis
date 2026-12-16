@@ -130,6 +130,20 @@ prove_windows_vst3_factory() {
   export WINEDEBUG=-all
   export WINEDLLOVERRIDES="mscoree,mshtml="
   xvfb-run -a "$wine" wineboot --init >/dev/null
+  # Bookworm's Wine 8 ships vcruntime140.dll as a builtin and does not copy
+  # it into the prefix. The CLAP imports that DLL. Wine 9 copies it itself.
+  copy_wine_builtin() {
+    local name="$1"
+    local src
+    src="$(find /usr/lib -path "*/x86_64-windows/${name}" -print -quit)"
+    if [[ -z "$src" ]]; then
+      echo "Wine builtin ${name} was not found" >&2
+      exit 1
+    fi
+    cp "$src" "${prefix}/drive_c/windows/system32/${name}"
+  }
+  copy_wine_builtin vcruntime140.dll
+  copy_wine_builtin vcruntime140_1.dll
 
   run_probe() {
     set +e
