@@ -99,9 +99,21 @@ The present mode is `AutoNoVsync`. Editor settings set vsync off, and
 `iced_wgpu` 0.14 maps the flag to `AutoNoVsync`. The glue does not read an
 environment variable to choose the mode. The released compositor can still
 apply one if it is set when the window opens; this crate does not look the
-name up, and it does not branch on it. The poll interval is 1/60 s, and a
-poll that arrives sooner than the editor's 60 Hz gate does not move that
-clock.
+name up, and it does not branch on it. On a child window that mode can fall
+through to a blocking `Fifo` acquire. The idle poll interval is one second,
+not 1/60 s, so that acquire is not a frame clock on the host UI thread. A
+poll that arrives sooner than the editor's 60 Hz gate still does not move
+that clock. Host damage draws from the host's own paint and does not wait
+for the poll.
+
+On Windows, baseview 0.4.1 creates the child as `WS_CHILD` with no clip
+styles, and its `WM_PAINT` handler returns without clearing an empty update
+region. The plugin sets `WS_CLIPSIBLINGS` and `WS_CLIPCHILDREN` on that
+child, sets `WS_CLIPCHILDREN` on the parent, and sends an empty paint to
+`DefWindowProc`. A paint that has a rectangle is forwarded to baseview.
+baseview is not patched. The live window is still the text column
+("Lethalis", the gain, the voice count). The knob, the meter, and the cable
+are drawn by the headless `lethalis_gui::draw` path.
 
 `create` does not open a display. The window is created in `set_parent` and
 shown with `show`. A test that parents a real X11 window runs only when

@@ -44,9 +44,9 @@ fixed in place.
 
 These numbers are reserved so parallel work does not collide. This ADR does
 not accept the other decisions. On `develop` are 0001, 0003,
-[0005](0005-gui.md), [0006](0006-thread-messaging.md) and
-[0007](0007-simd.md). 0009 is the CI topology. 0002, 0004 and 0008 are not
-in the tree yet.
+[0005](0005-gui.md), [0006](0006-thread-messaging.md),
+[0007](0007-simd.md), [0008](0008-host-slot-pool.md) and
+[0009](0009-ci-topology.md). 0002 and 0004 are not in the tree yet.
 
 | ADR | Topic | In the tree |
 | --- | --- | --- |
@@ -57,10 +57,11 @@ in the tree yet.
 | 0005 | Editor toolkit and embedding. | [0005-gui.md](0005-gui.md), on `develop` |
 | 0006 | Messaging between the audio thread, the control thread and the editor. | [0006-thread-messaging.md](0006-thread-messaging.md), on `develop` |
 | 0007 | SIMD library. | [0007-simd.md](0007-simd.md), on `develop` |
-| 0008 | Host parameter slots. | not yet |
+| 0008 | Host parameter slots. | [0008-host-slot-pool.md](0008-host-slot-pool.md) |
 | 0009 | CI topology. | [0009-ci-topology.md](0009-ci-topology.md) |
+| 0010 | Embedded editor and the host UI thread. | [0010-editor-host-pump.md](0010-editor-host-pump.md) |
 
-The next decision after those takes 0010.
+The next decision after those takes 0011.
 
 ### Consequences
 

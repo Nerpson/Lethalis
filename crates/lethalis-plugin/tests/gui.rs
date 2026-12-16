@@ -92,13 +92,60 @@ fn the_product_present_mode_is_auto_no_vsync() {
 fn an_idle_editor_does_not_present_on_the_host_thread() {
     use std::time::Duration;
 
+    use lethalis_gui::FramePacer;
+    use lethalis_plugin::gui::{
+        CLIP_CHILDREN, CLIP_SIBLINGS, IDLE_POLL_INTERVAL, POLL_INTERVAL, PaintDispatch,
+        child_style_for_host, class_name_is_editor, paint_dispatch, parent_style_for_host,
+        present_on_host_thread,
+    };
+
     // 60 Hz is one frame. A poll that fast makes iced_baseview present on
     // the host UI thread. FL Studio then stops painting its workspace.
     assert!(
-        lethalis_plugin::gui::POLL_INTERVAL >= Duration::from_millis(250),
-        "poll interval {:?} still wakes the host at frame rate",
-        lethalis_plugin::gui::POLL_INTERVAL
+        POLL_INTERVAL >= Duration::from_millis(250),
+        "poll interval {POLL_INTERVAL:?} still wakes the host at frame rate"
     );
+    assert_eq!(POLL_INTERVAL, IDLE_POLL_INTERVAL);
+
+    let mut pacer = FramePacer::new();
+    let start = std::time::Instant::now();
+    assert!(present_on_host_thread(pacer.should_draw(start), false));
+    assert!(
+        !present_on_host_thread(pacer.should_draw(start + Duration::from_millis(5)), false),
+        "a rejected 5 ms wake must not present"
+    );
+    assert!(
+        present_on_host_thread(pacer.should_draw(start + Duration::from_millis(5)), true),
+        "host damage still draws when the pacer would wait"
+    );
+
+    // Win32: WS_CLIPSIBLINGS is 0x04000000, WS_CLIPCHILDREN is 0x02000000,
+    // WS_CHILD is 0x40000000. baseview 0.4.1 parents with WS_CHILD only.
+    assert_eq!(CLIP_SIBLINGS, 0x0400_0000);
+    assert_eq!(CLIP_CHILDREN, 0x0200_0000);
+    let child = child_style_for_host(0x4000_0000);
+    assert_eq!(child & CLIP_SIBLINGS, CLIP_SIBLINGS);
+    assert_eq!(child & CLIP_CHILDREN, CLIP_CHILDREN);
+    assert_eq!(child & 0x4000_0000, 0x4000_0000);
+    assert_eq!(child_style_for_host(child), child);
+
+    let parent = parent_style_for_host(0x00CF_0000);
+    assert_eq!(parent & CLIP_CHILDREN, CLIP_CHILDREN);
+    assert_eq!(parent & 0x00CF_0000, 0x00CF_0000);
+    assert_eq!(
+        parent & CLIP_SIBLINGS,
+        0,
+        "the parent keeps its own siblings"
+    );
+
+    assert_eq!(paint_dispatch(false), PaintDispatch::ClearWithoutDrawing);
+    assert_eq!(paint_dispatch(true), PaintDispatch::Draw);
+
+    let editor_class: Vec<u16> = "Baseview-6f0c".encode_utf16().collect();
+    assert!(class_name_is_editor(&editor_class));
+    assert!(!class_name_is_editor(
+        &"Other".encode_utf16().collect::<Vec<_>>()
+    ));
 }
 
 #[test]

@@ -1138,6 +1138,7 @@ dependencies = [
  "lethalis-patch",
  "raw-window-handle",
  "uuid",
+ "windows-sys 0.61.2",
  "x11rb",
 ]
 

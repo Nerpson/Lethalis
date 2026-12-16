@@ -25,11 +25,14 @@
 mod audio;
 mod guard;
 pub mod gui;
+mod host_pump;
 pub mod identity;
 mod params;
 mod shared;
 pub mod shell;
 mod state;
+#[cfg(target_os = "windows")]
+mod win_embed;
 
 pub use guard::catch_audio_panic;
 pub use shell::LethalisPlugin;

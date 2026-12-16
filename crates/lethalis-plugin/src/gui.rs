@@ -13,7 +13,14 @@
 //!
 //! The present mode is [`PRESENT_MODE`]. `iced_baseview` forces vsync off for
 //! a plugin, and `iced_wgpu` 0.14 maps that flag to `AutoNoVsync`. This module
-//! does not consult an environment override for the present mode.
+//! does not consult an environment override for the present mode. On a child
+//! window that mode can fall through to a blocking `Fifo` acquire. The poll
+//! interval is therefore [`POLL_INTERVAL`], once a second while the editor is
+//! idle, not 60 Hz. Host damage still draws from the host's own paint.
+//!
+//! On Windows the child `baseview` creates is `WS_CHILD` without clip styles,
+//! and an empty `WM_PAINT` is not cleared. The Windows shim adds the clip
+//! bits and clears that empty paint. `baseview` is not patched.
 //!
 //! # Real-time safety
 //!
@@ -33,8 +40,14 @@ use iced_baseview::{
 };
 use lethalis_gui::{Editor, FramePacer, HEIGHT, WIDTH};
 
+use crate::host_pump;
 use crate::identity;
 use crate::shell::MainThread;
+
+pub use crate::host_pump::{
+    CLIP_CHILDREN, CLIP_SIBLINGS, IDLE_POLL_INTERVAL, PaintDispatch, child_style_for_host,
+    class_name_is_editor, paint_dispatch, parent_style_for_host, present_on_host_thread,
+};
 
 /// wgpu present mode requested for the editor.
 ///
@@ -42,8 +55,14 @@ use crate::shell::MainThread;
 pub const PRESENT_MODE: iced_baseview::wgpu::PresentMode =
     iced_baseview::wgpu::PresentMode::AutoNoVsync;
 
-/// How often the parented editor polls, matching the editor's 60 Hz gate.
-pub const POLL_INTERVAL: Duration = Duration::from_nanos(1_000_000_000 / 60);
+/// How often the parented editor polls while it is idle.
+///
+/// This is not the 60 Hz gate. A poll at frame rate makes `iced_baseview`
+/// present on the host UI thread. FL Studio then stops painting its
+/// workspace. [`lethalis_gui::FramePacer`] still drops wakes that are faster
+/// than 60 Hz when a poll does arrive. Host damage draws without waiting
+/// for this interval.
+pub const POLL_INTERVAL: Duration = host_pump::IDLE_POLL_INTERVAL;
 
 /// iced settings for the editor window.
 ///
@@ -145,6 +164,22 @@ impl Session {
             None,
         )
         .map_err(|_| PluginError::Message("the editor window did not open"))?;
+        #[cfg(target_os = "windows")]
+        {
+            let Some(hwnd) = parent.as_win32_hwnd() else {
+                drop(window);
+                return Err(PluginError::Message(
+                    "the editor parent is not a Win32 window",
+                ));
+            };
+            // SAFETY: `hwnd` is the host parent CLAP passed into `set_parent`,
+            // and `create_window` just parented the editor to it on this
+            // thread. The host keeps the parent alive until `destroy`.
+            if let Err(error) = unsafe { crate::win_embed::install(hwnd) } {
+                drop(window);
+                return Err(PluginError::Message(error));
+            }
+        }
         *self.window.borrow_mut() = Some(window);
         Ok(())
     }
@@ -268,7 +303,12 @@ impl EditorState {
     fn update(&mut self, message: UiMessage) -> Task<UiMessage> {
         match message {
             UiMessage::Poll => {
-                let _draw = self.pacer.should_draw(Instant::now());
+                // A poll is not host damage. The pacer records whether a
+                // later animation frame would be allowed. This wake does
+                // not schedule a present: the idle poll interval is the
+                // only timer, and a rejected wake must not shorten it.
+                let _allowed =
+                    present_on_host_thread(self.pacer.should_draw(Instant::now()), false);
             }
         }
         Task::none()

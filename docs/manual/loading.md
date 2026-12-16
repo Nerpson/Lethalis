@@ -19,7 +19,9 @@ When a host opens the editor, Lethalis embeds an iced window in the host.
 The window is the skeleton editor's size. It is not opened unless the
 machine has a display, and it does not yet move the host gain. The knob,
 the meter, and the cable are still drawn by the headless checks without a
-display.
+display. The window itself shows the product name, the gain, and the voice
+count as text. Opening it must leave the host able to repaint. While the
+editor is idle it does not poll the host's UI thread at frame rate.
 
 The plugin is not installed into a host folder for you. From the
 repository, build it and then run:
