@@ -50,8 +50,11 @@ impl DenormalScope {
             set_mxcsr(previous | FLUSH_TO_ZERO | DENORMALS_ARE_ZERO);
             Self { previous }
         }
+        // `previous` exists only on x86_64. On other targets the struct is
+        // still braced, so it is not a unit struct and `Self` is not a
+        // constructor.
         #[cfg(not(target_arch = "x86_64"))]
-        Self
+        Self {}
     }
 }
 
