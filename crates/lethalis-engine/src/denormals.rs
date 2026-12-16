@@ -50,8 +50,11 @@ impl DenormalScope {
             set_mxcsr(previous | FLUSH_TO_ZERO | DENORMALS_ARE_ZERO);
             Self { previous }
         }
+        // No fields on this target: the struct is still a brace struct, so
+        // `Self` without braces does not construct it. macOS and Windows
+        // ARM64 are this target.
         #[cfg(not(target_arch = "x86_64"))]
-        Self
+        Self {}
     }
 }
 
