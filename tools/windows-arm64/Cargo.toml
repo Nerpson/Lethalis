@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Nicolas Jullien <nicolas.jullien.nj@gmail.com>
+# SPDX-FileCopyrightText: 2026 The Lethalis contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "lethalis-arm64-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "DLL and loader for the Windows ARM64 ABI check in ADR-0004."
+license = "GPL-3.0-or-later"
+
+# Own workspace, so the repo root does not try to build this on Linux.
+[workspace]
+
+[lib]
+name = "lethalis_arm64_probe"
+crate-type = ["cdylib"]
+
+[[bin]]
+name = "arm64-load"
+path = "src/bin/load.rs"

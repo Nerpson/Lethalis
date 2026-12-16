@@ -257,6 +257,7 @@ if GITHUB_WINDOWS_X64=success GITHUB_MACOS=success \
   exit 1
 fi
 bash tools/ci-macos-au.sh
+bash tools/ci-windows-arm64-test.sh
 echo "gate script and auval skip ok"
 
 echo
