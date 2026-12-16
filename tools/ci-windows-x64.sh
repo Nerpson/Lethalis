@@ -181,7 +181,7 @@ if [[ "${CI:-}" == "true" ]]; then
   apt-get update -qq
     apt-get install -y --no-install-recommends \
       ca-certificates curl xz-utils ninja-build pkg-config \
-      wine64 xvfb g++-mingw-w64-x86-64
+      wine64 xvfb xauth g++-mingw-w64-x86-64
 fi
 install_cmake
 install_llvm
