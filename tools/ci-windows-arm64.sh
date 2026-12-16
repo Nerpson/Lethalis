@@ -27,9 +27,11 @@ windows_machine_arch() {
     os=""
     process="${PROCESSOR_ARCHITECTURE:-}"
     if command -v powershell.exe >/dev/null 2>&1; then
+      # Close stdin. PowerShell waits forever when both stdin and stdout
+      # are pipes, which is how Git Bash runs this command.
       os=$(powershell.exe -NoProfile -NonInteractive -Command \
         'Write-Output ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' \
-        | tr -d '\r')
+        </dev/null | tr -d '\r')
     fi
   fi
   case "$os" in
