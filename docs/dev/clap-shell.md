@@ -149,10 +149,15 @@ does not download the SDK again.
 `tools/ci-windows-x64.sh` is a separate job. It cross-compiles the cdylib
 with cargo-xwin 0.25.0 (`clang-cl` from Clang 19, and the xwin SDK) and the same
 unmodified clap-wrapper tag, then writes `dist/windows-x64`. The module
-is checked on Linux: PE x64, `GetPluginFactory`, the processor id, and
-not the edit controller id. The folder is `x86_64-win` only. The
-standalone is not built for that target. The Linux validators do not
-run on that Windows bundle.
+is checked on Linux: PE x64, `GetPluginFactory`, `clap_entry`, `InitDll`,
+`ExitDll`, imports limited to DLLs that ship with Windows 10, the
+processor id, and not the edit controller id. `Lethalis.clap` is copied
+beside the module. clap-wrapper 0.18.0 does not search that directory;
+the exported `clap_entry` loads it. The job then loads the module under
+Wine with no CLAP install and checks the factory vendor is Nerpson.
+Removing the bundled CLAP makes that factory null. The folder is
+`x86_64-win` only. The standalone is not built for that target. The
+Linux validators do not run on that Windows bundle.
 
 ## Tests
 

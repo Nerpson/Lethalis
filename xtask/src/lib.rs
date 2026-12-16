@@ -27,7 +27,8 @@ pub use validate::{
     require_steinberg_validator_report, steinberg_validator_arguments, validator_pins,
 };
 pub use windows::{
-    inspect_pe, project_windows, require_windows_vst3_module, windows_x64_vst3_layout,
+    bundled_clap_relative, inspect_pe, project_windows, require_windows_vst3_module,
+    stock_windows_dll, windows_x64_vst3_layout,
 };
 pub use wrap::{project_workspace, projection, wrapper_pin};
 
@@ -169,8 +170,9 @@ Commands:
 and run `bundle` first. `wrap` fetches clap-wrapper 0.18.0 and does not
 edit it. `validate` uses those bundles and does not sign them.
 `wrap-windows` does not call Cargo either: build the Windows cdylib
-with cargo-xwin first. GitLab runs tools/ci-linux.sh for the Linux
-checks and tools/ci-windows-x64.sh for the Windows bundle."
+with cargo-xwin first. It stages `Lethalis.clap` beside the VST3
+module. GitLab runs tools/ci-linux.sh for the Linux checks and
+tools/ci-windows-x64.sh for the Windows bundle."
     );
 }
 

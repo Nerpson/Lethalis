@@ -3,7 +3,8 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Read a Portable Executable image far enough to see its machine and exports.
+//! Read a Portable Executable image far enough to see its machine, exports,
+//! and imported DLL names.
 //!
 //! This is what Linux can check on a Windows module. It does not load the
 //! image.
@@ -26,6 +27,8 @@ pub struct PeModule {
     pub is_dll: bool,
     /// Export names, in table order.
     pub exports: Vec<String>,
+    /// Imported DLL names, in table order.
+    pub imports: Vec<String>,
 }
 
 impl PeModule {
@@ -42,11 +45,11 @@ impl PeModule {
     }
 }
 
-/// Read the machine, the DLL flag, and the export names.
+/// Read the machine, the DLL flag, the export names, and the imported DLLs.
 ///
 /// # Errors
 ///
-/// Returns an error when `bytes` is not a PE32+ image or the export table
+/// Returns an error when `bytes` is not a PE32+ image or a directory
 /// points outside the file.
 pub fn inspect_pe(bytes: &[u8]) -> Result<PeModule, String> {
     if bytes.len() < 0x40 || &bytes[0..2] != b"MZ" {
@@ -65,11 +68,14 @@ pub fn inspect_pe(bytes: &[u8]) -> Result<PeModule, String> {
     if u16_at(bytes, optional)? != 0x20b {
         return Err("the image is not PE32+".to_owned());
     }
-    if optional_size < 120 {
-        return Err("the optional header has no export directory".to_owned());
+    // Export directory is at +112, import directory at +120. Both are 8 bytes.
+    if optional_size < 128 {
+        return Err("the optional header has no import directory".to_owned());
     }
     let export_rva = u32_at(bytes, optional + 112)?;
     let export_size = u32_at(bytes, optional + 116)?;
+    let import_rva = u32_at(bytes, optional + 120)?;
+    let import_size = u32_at(bytes, optional + 124)?;
     let section_off = optional + optional_size;
     let sections = read_sections(bytes, section_off, sections)?;
     let exports = if export_rva == 0 || export_size == 0 {
@@ -77,10 +83,16 @@ pub fn inspect_pe(bytes: &[u8]) -> Result<PeModule, String> {
     } else {
         read_exports(bytes, &sections, export_rva)?
     };
+    let imports = if import_rva == 0 || import_size == 0 {
+        Vec::new()
+    } else {
+        read_imports(bytes, &sections, import_rva, import_size)?
+    };
     Ok(PeModule {
         machine,
         is_dll: characteristics & FILE_DLL != 0,
         exports,
+        imports,
     })
 }
 
@@ -113,16 +125,55 @@ fn read_exports(bytes: &[u8], sections: &[Section], rva: u32) -> Result<Vec<Stri
     let mut exports = Vec::with_capacity(count);
     for index in 0..count {
         let export_name_rva = u32_at(bytes, names + index * 4)?;
-        let name_at = rva_to_offset(sections, export_name_rva)?;
-        let end = bytes[name_at..]
-            .iter()
-            .position(|byte| *byte == 0)
-            .ok_or_else(|| "an export name is not terminated".to_owned())?;
-        let name = String::from_utf8(bytes[name_at..name_at + end].to_vec())
-            .map_err(|_| "an export name is not utf-8".to_owned())?;
-        exports.push(name);
+        exports.push(read_c_string(bytes, sections, export_name_rva, "export")?);
     }
     Ok(exports)
+}
+
+fn read_imports(
+    bytes: &[u8],
+    sections: &[Section],
+    rva: u32,
+    size: u32,
+) -> Result<Vec<String>, String> {
+    let start = rva_to_offset(sections, rva)?;
+    let mut imports = Vec::new();
+    let mut index = 0usize;
+    loop {
+        if index.saturating_mul(20) + 20 > usize::try_from(size).unwrap_or(0) {
+            break;
+        }
+        let at = start + index * 20;
+        let original = u32_at(bytes, at)?;
+        let name_rva = u32_at(bytes, at + 12)?;
+        let first = u32_at(bytes, at + 16)?;
+        if name_rva == 0 && original == 0 && first == 0 {
+            break;
+        }
+        if name_rva != 0 {
+            imports.push(read_c_string(bytes, sections, name_rva, "import DLL")?);
+        }
+        index += 1;
+        if index > 512 {
+            return Err("the import table does not end".to_owned());
+        }
+    }
+    Ok(imports)
+}
+
+fn read_c_string(
+    bytes: &[u8],
+    sections: &[Section],
+    rva: u32,
+    what: &str,
+) -> Result<String, String> {
+    let at = rva_to_offset(sections, rva)?;
+    let end = bytes[at..]
+        .iter()
+        .position(|byte| *byte == 0)
+        .ok_or_else(|| format!("a {what} name is not terminated"))?;
+    String::from_utf8(bytes[at..at + end].to_vec())
+        .map_err(|_| format!("a {what} name is not utf-8"))
 }
 
 fn rva_to_offset(sections: &[Section], rva: u32) -> Result<usize, String> {

@@ -44,12 +44,14 @@ The standalone's macOS bundle id is `com.nerpson.lethalis.app`. The VST3
 announces one class id, the processor id. A start with no audio device
 is a successful start.
 
-The Linux CI job also publishes a Windows x64 folder bundle,
-`Lethalis.vst3/Contents/x86_64-win/Lethalis.vst3`, and the Windows
-`Lethalis.clap` next to it. Copy the bundle into the common VST3 folder
-and the `.clap` into the common CLAP folder. The wrapper loads
-`Lethalis.clap` from the CLAP search path. That package is unsigned.
-Native Windows and ARM64 builds are a separate job.
+The Linux CI job also publishes a Windows x64 folder bundle. Copy
+`Lethalis.vst3` into the common VST3 folder. The bundle carries
+`Lethalis.clap` beside the module, at
+`Lethalis.vst3/Contents/x86_64-win/Lethalis.clap`, and the module loads
+that file. You do not install a second copy for the VST3 to scan. A
+separate `Lethalis.clap` sits next to the bundle for a CLAP host; copy
+that one into the common CLAP folder. That package is unsigned. Native
+Windows and ARM64 builds are a separate job.
 
 What has been checked is an in-process load on Linux: the id and the
 feature list, a stereo output, the sine, the gain round-trip, and the

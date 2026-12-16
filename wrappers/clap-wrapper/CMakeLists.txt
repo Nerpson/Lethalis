@@ -63,6 +63,17 @@ target_add_vst3_wrapper(
 # module has to name the ones the unmodified wrapper and the VST3 SDK call.
 if(WIN32)
     target_link_libraries(lethalis_as_vst3 PRIVATE user32 ole32 shell32 gdi32 advapi32 uuid)
+    # clap-wrapper 0.18.0 looks for a CLAP only in the standard CLAP folders
+    # and CLAP_PATH. It does use an exported clap_entry in this module, and
+    # then it does not search. The entry below loads Lethalis.clap from the
+    # same directory as the module, which is inside the folder bundle.
+    if(NOT DEFINED LETHALIS_CLAP_FILE OR "${LETHALIS_CLAP_FILE}" STREQUAL "")
+        message(FATAL_ERROR "lethalis-wrappers: LETHALIS_CLAP_FILE is required on Windows")
+    endif()
+    target_sources(lethalis_as_vst3 PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/windows_clap_entry.cpp")
+    target_compile_definitions(lethalis_as_vst3 PRIVATE
+        "LETHALIS_CLAP_FILE=\"${LETHALIS_CLAP_FILE}\"")
 endif()
 
 # The Linux job builds the standalone. The Windows x64 cross build does

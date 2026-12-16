@@ -8,9 +8,9 @@
 //! The `CLAP` cdylib is built first, with `cargo-xwin`. This module then
 //! configures the unmodified clap-wrapper with the `CMake` toolchain that
 //! cargo-xwin wrote, and checks the module Linux can check: a PE x64 DLL,
-//! the `GetPluginFactory` export, the processor id, and the absence of the
-//! edit controller id. Native ARM64 and a native Windows runner are not
-//! part of this build.
+//! the `GetPluginFactory` and `clap_entry` exports, stock Windows imports,
+//! the processor id, and the absence of the edit controller id. Native
+//! ARM64 and a native Windows runner are not part of this build.
 //!
 //! This does not call Cargo.
 //!
@@ -33,7 +33,8 @@ pub struct WindowsX64Vst3Layout {
     pub arch_folder: &'static str,
     /// Module file name inside that folder.
     pub module_file: &'static str,
-    /// CLAP file the wrapper loads from a CLAP search path.
+    /// CLAP file name. One copy sits beside the module, inside the bundle.
+    /// Another copy is staged next to the bundle for CLAP hosts.
     pub clap_file: &'static str,
 }
 
@@ -56,13 +57,116 @@ pub fn inspect_pe(bytes: &[u8]) -> Result<PeModule, String> {
     pe::inspect_pe(bytes)
 }
 
+/// Where the bundle keeps the CLAP the module loads.
+///
+/// clap-wrapper 0.18.0 does not look beside the VST3. It only searches
+/// `%CommonProgramFiles%\CLAP`, `%LOCALAPPDATA%\Programs\Common\CLAP`, and
+/// `CLAP_PATH`. The module exports `clap_entry` and that entry loads this
+/// file, so installing the `.vst3` folder is enough.
+///
+/// # Examples
+///
+/// ```
+/// let path = xtask::bundled_clap_relative();
+/// assert_eq!(
+///     path,
+///     std::path::Path::new("Lethalis.vst3/Contents/x86_64-win/Lethalis.clap")
+/// );
+/// ```
+#[must_use]
+pub fn bundled_clap_relative() -> std::path::PathBuf {
+    let layout = windows_x64_vst3_layout();
+    std::path::Path::new(FILE_VST3)
+        .join("Contents")
+        .join(layout.arch_folder)
+        .join(layout.clap_file)
+}
+
+const STOCK_WINDOWS_DLLS: &[&str] = &[
+    "advapi32.dll",
+    "bcrypt.dll",
+    "bcryptprimitives.dll",
+    "cfgmgr32.dll",
+    "combase.dll",
+    "comctl32.dll",
+    "comdlg32.dll",
+    "crypt32.dll",
+    "cryptbase.dll",
+    "d3d11.dll",
+    "d3d12.dll",
+    "d3dcompiler_47.dll",
+    "dnsapi.dll",
+    "dwmapi.dll",
+    "dxgi.dll",
+    "gdi32.dll",
+    "imm32.dll",
+    "iphlpapi.dll",
+    "kernel32.dll",
+    "kernelbase.dll",
+    "ntdll.dll",
+    "ole32.dll",
+    "oleaut32.dll",
+    "opengl32.dll",
+    "powrprof.dll",
+    "propsys.dll",
+    "rpcrt4.dll",
+    "secur32.dll",
+    "setupapi.dll",
+    "shcore.dll",
+    "shell32.dll",
+    "shlwapi.dll",
+    "ucrtbase.dll",
+    "user32.dll",
+    "userenv.dll",
+    "uxtheme.dll",
+    "version.dll",
+    "winhttp.dll",
+    "winmm.dll",
+    "ws2_32.dll",
+];
+
+/// A DLL that ships with Windows 10 22H2, so a plugin may import it.
+///
+/// The Visual C++ redistributable and the Vulkan loader are not in that set.
+/// A debug CRT (`vcruntime140d.dll`, `ucrtbased.dll`) is not either.
+///
+/// # Examples
+///
+/// ```
+/// assert!(xtask::stock_windows_dll("KERNEL32.dll"));
+/// assert!(xtask::stock_windows_dll("api-ms-win-crt-runtime-l1-1-0.dll"));
+/// assert!(!xtask::stock_windows_dll("vcruntime140.dll"));
+/// assert!(!xtask::stock_windows_dll("vcruntime140d.dll"));
+/// assert!(!xtask::stock_windows_dll("ucrtbased.dll"));
+/// assert!(!xtask::stock_windows_dll("vulkan-1.dll"));
+/// ```
+#[must_use]
+pub fn stock_windows_dll(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    if lower.starts_with("vcruntime")
+        || lower.starts_with("msvcp")
+        || lower.starts_with("msvcr")
+        || lower.starts_with("vccorlib")
+        || lower.starts_with("concrt")
+        || lower == "ucrtbased.dll"
+        || lower == "vulkan-1.dll"
+    {
+        return false;
+    }
+    if lower.starts_with("api-ms-win-") || lower.starts_with("ext-ms-win-") {
+        return true;
+    }
+    STOCK_WINDOWS_DLLS.contains(&lower.as_str())
+}
+
 /// The checks Linux can make on the Windows module.
 ///
 /// # Errors
 ///
 /// Returns an error when the image is not a PE x64 DLL, does not export
-/// `GetPluginFactory`, lacks the processor id, or contains the edit
-/// controller id.
+/// `GetPluginFactory` and `clap_entry`, imports a DLL that is not part of
+/// a stock Windows 10 install, lacks the processor id, or contains the
+/// edit controller id.
 pub fn require_windows_vst3_module(bytes: &[u8]) -> Result<(), String> {
     let module = inspect_pe(bytes)?;
     if !module.is_x64_dll() {
@@ -70,6 +174,24 @@ pub fn require_windows_vst3_module(bytes: &[u8]) -> Result<(), String> {
     }
     if !module.exports_name("GetPluginFactory") {
         return Err("the VST3 module does not export GetPluginFactory".to_owned());
+    }
+    // The unmodified wrapper treats an exported clap_entry as the plugin.
+    // Without it, GetPluginFactory only searches the CLAP folders.
+    if !module.exports_name("clap_entry") {
+        return Err(
+            "the VST3 module does not export clap_entry, so clap-wrapper searches the CLAP folders and misses the bundle-local CLAP"
+                .to_owned(),
+        );
+    }
+    if !module.exports_name("InitDll") || !module.exports_name("ExitDll") {
+        return Err("the VST3 module does not export InitDll and ExitDll".to_owned());
+    }
+    for dll in &module.imports {
+        if !stock_windows_dll(dll) {
+            return Err(format!(
+                "the VST3 imports {dll}, which is not part of a stock Windows 10 install"
+            ));
+        }
     }
     if !contains(bytes, VST3_PROCESSOR_UUID.as_bytes()) {
         return Err(format!(
@@ -152,6 +274,7 @@ fn configure_windows(root: &Path, build: &Path) -> Result<(), String> {
         define("LETHALIS_VST3_PROCESSOR_UUID", projection.processor_uuid),
         define("LETHALIS_VST3_BUNDLE_ID", projection.vst3_bundle_id),
         define("LETHALIS_APP_BUNDLE_ID", projection.app_bundle_id),
+        define("LETHALIS_CLAP_FILE", windows_x64_vst3_layout().clap_file),
     ];
     run("cmake", &args)
 }
@@ -245,6 +368,10 @@ fn stage(root: &Path, module: &Path, dll: &Path) -> Result<PathBuf, String> {
     let staged_module = bundle.join(layout.module_file);
     fs::copy(module, &staged_module)
         .map_err(|error| format!("copying the VST3 module: {error}"))?;
+    // Beside the module: the exported clap_entry loads this path.
+    fs::copy(dll, bundle.join(layout.clap_file))
+        .map_err(|error| format!("copying the bundled CLAP: {error}"))?;
+    // Next to the bundle: a CLAP host does not look inside the VST3.
     fs::copy(dll, dest.join(layout.clap_file))
         .map_err(|error| format!("copying the CLAP: {error}"))?;
     Ok(dest)

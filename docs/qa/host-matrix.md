@@ -24,7 +24,9 @@ Use the unsigned Windows x64 build. Add the folder that contains the
 bundle to the host's scan path, or copy the bundle into the default
 folder, then rescan. The default CLAP folder is
 `C:\Program Files\Common Files\CLAP`. The default VST3 folder is
-`C:\Program Files\Common Files\VST3`.
+`C:\Program Files\Common Files\VST3`. The Windows VST3 bundle already
+contains `Lethalis.clap` beside the module, so copying the `.vst3`
+folder is enough for a VST3 host.
 
 Load CLAP in FL Studio, Bitwig, and REAPER. Those hosts load CLAP, and
 CLAP is the plug-in. Load VST3 in Ableton Live and Cubase. Those hosts

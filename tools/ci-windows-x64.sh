@@ -86,6 +86,82 @@ install_cargo_xwin() {
   chmod +x .ci-tools/bin/cargo-xwin
 }
 
+wine_loader() {
+  if [[ -x /usr/bin/wine ]]; then
+    printf '%s' /usr/bin/wine
+  elif [[ -x /usr/lib/wine/wine64 ]]; then
+    printf '%s' /usr/lib/wine/wine64
+  else
+    return 1
+  fi
+}
+
+to_wine_path() {
+  local path="$1"
+  path="${path//\//\\}"
+  printf 'Z:%s' "$path"
+}
+
+prove_windows_vst3_factory() {
+  local wine probe module bundled prefix output status
+  wine="$(wine_loader)" || {
+    echo "wine is required to load the Windows VST3" >&2
+    exit 1
+  }
+  if ! command -v x86_64-w64-mingw32-gcc >/dev/null; then
+    echo "x86_64-w64-mingw32-gcc is required to build the VST3 probe" >&2
+    exit 1
+  fi
+  if ! command -v xvfb-run >/dev/null; then
+    echo "xvfb-run is required to load the Windows VST3" >&2
+    exit 1
+  fi
+  probe="${ROOT}/.ci-tools/windows-vst3-factory.exe"
+  x86_64-w64-mingw32-gcc -O2 -o "$probe" "${ROOT}/tools/windows-vst3-factory.c"
+  module="${ROOT}/dist/windows-x64/Lethalis.vst3/Contents/x86_64-win/Lethalis.vst3"
+  bundled="${ROOT}/dist/windows-x64/Lethalis.vst3/Contents/x86_64-win/Lethalis.clap"
+  if [[ ! -f "$module" || ! -f "$bundled" ]]; then
+    echo "Windows bundle is missing the module or the CLAP beside it" >&2
+    exit 1
+  fi
+  prefix="${ROOT}/.ci-tools/wine-vst3"
+  rm -rf "$prefix"
+  export WINEPREFIX="$prefix"
+  export WINEDEBUG=-all
+  export WINEDLLOVERRIDES="mscoree,mshtml="
+  xvfb-run -a "$wine" wineboot --init >/dev/null
+
+  run_probe() {
+    set +e
+    output="$(xvfb-run -a "$wine" "$probe" "$(to_wine_path "$module")")"
+    status=$?
+    set -e
+    printf '%s\n' "$output"
+  }
+
+  # The CLAP at the artifact root stays. Only the file beside the module
+  # is hidden, which is the path the exported entry loads.
+  mv "$bundled" "${bundled}.aside"
+  run_probe
+  mv "${bundled}.aside" "$bundled"
+  if [[ "$status" -eq 0 ]]; then
+    echo "VST3 factory succeeded without the CLAP beside the module" >&2
+    exit 1
+  fi
+  echo "factory is null without the bundled CLAP (exit ${status})"
+
+  run_probe
+  if [[ "$status" -ne 0 ]]; then
+    echo "VST3 factory failed with the CLAP beside the module (exit ${status})" >&2
+    exit 1
+  fi
+  if ! printf '%s\n' "$output" | grep -q 'vendor=Nerpson'; then
+    echo "VST3 factory did not report vendor Nerpson" >&2
+    exit 1
+  fi
+  echo "factory reports Nerpson with no CLAP install"
+}
+
 link_clang_cl() {
   mkdir -p .ci-tools/bin
   local clang_bin lld_bin lib_bin rc_bin
@@ -103,7 +179,9 @@ link_clang_cl() {
 section "tools"
 if [[ "${CI:-}" == "true" ]]; then
   apt-get update -qq
-  apt-get install -y --no-install-recommends ca-certificates curl xz-utils ninja-build pkg-config
+    apt-get install -y --no-install-recommends \
+      ca-certificates curl xz-utils ninja-build pkg-config \
+      wine64 xvfb g++-mingw-w64-x86-64
 fi
 install_cmake
 install_llvm
@@ -126,6 +204,12 @@ cargo xwin build --locked --release --target x86_64-pc-windows-msvc \
 
 section "windows vst3"
 cargo run --locked --package xtask -- wrap-windows
+
+section "windows vst3 factory"
+# The wrapper used to return a null factory unless Lethalis.clap was already
+# in a CLAP search path. The bundle now carries that file beside the module,
+# and the module exports clap_entry. This load does not install a CLAP.
+prove_windows_vst3_factory
 
 echo
 echo "Windows x64 artifact: dist/windows-x64"
